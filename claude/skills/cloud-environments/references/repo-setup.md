@@ -81,11 +81,13 @@ nothing, and check:
 3. Service already online (the hook ran), variable set, `select 1` works.
    Strip Prisma's `?schema=` before passing a URL to `psql`; libpq rejects it.
 4. Each allowlisted host returns non-403, with any `x-deny-reason`.
-5. The test command passes with no manual install or build. Expect it to
-   run uncached (gpo-monolith's `pnpm check`: 7.5 minutes), so schedule the
-   read-back after that, not before.
+5. A smoke run passes with no manual install or build: one fast unit test
+   file plus one database-backed test file (e.g. `pnpm --filter <api>
+   exec vitest run <one db test>`), not the whole suite. The full suite runs
+   uncached here (gpo-monolith's `pnpm check`: 7.5 minutes) and proves
+   nothing more about the environment; Step 2 already ran it once.
 
-Schedule `send_later` (test time plus about 3 minutes) to read its result with
+Schedule `send_later` (about 5 minutes) to read its result with
 `list_events`, then report pass or fail per check to the user.
 
 ## Git hygiene during this work
@@ -95,6 +97,6 @@ Before every push to the work branch, check its PR:
 hook PR mid-session; a later docs commit then goes on a branch restarted from
 `origin/main`, in a new PR. Never edit a merged PR's title or body.
 
-Done when: the environment exists, the fresh session ran the tests green
+Done when: the environment exists, the fresh session's smoke run passed
 without manual steps, the hook and docs PRs are open, and the user has the
 per-check report.
