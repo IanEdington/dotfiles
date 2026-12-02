@@ -1,9 +1,10 @@
 # Setting up an environment for a repo (run)
 
 The end-to-end path when the user asks to set up a cloud environment for the
-repo in this session. Save nothing without the user's yes; the
-`mcp__claude-code-remote__create_environment` and `update_environment` cards
-are the approval, so ask in chat first only when a choice is open.
+repo in this session. Save nothing without the user's yes in chat on the
+proposal (network, variables, secrets, setup script). The
+`create_environment` and `update_environment` approval cards are not enough
+on their own: the user reads the proposal, not the card.
 
 ## 1. Read the repo and the current environment
 
@@ -42,7 +43,7 @@ lead with the decision.
 | Variables | Only ones a test or build fails without. Cite the line that requires it (e.g. `global-setup.ts:9` throws without `DATABASE_URL`), and point it at the native service's port, not the compose port. |
 | Secrets | Usually none: name what tests mock. Real keys go through `request_credential`, never variables. |
 
-Then call `create_environment` with `repositories` set and
+After the user's yes, call `create_environment` with `repositories` set and
 `switch_session: "network_only"`.
 
 ## 4. SessionStart hook for services
@@ -62,8 +63,9 @@ stopping the service and running it, then commit and open a PR.
 
 ## 5. Document it in the repo
 
-Add the environment to the repo's existing run docs (where the commands live,
-not a near-empty README; link from the README): network, variables, secrets,
+Add the environment to the repo's existing run docs. If the user named a
+file (often the README) and the commands live elsewhere, say where and ask
+before writing; link from the README either way. Cover: network, variables, secrets,
 the repo part of the setup script, and why native services instead of Docker.
 Leave out the dotfiles stub and anything personal; many repos are public.
 Expect the doc and the saved environment to drift; say so in the PR.
@@ -73,7 +75,8 @@ Expect the doc and the saved environment to drift; say so in the PR.
 Spawn with `mcp__claude-code-remote__create_session`: the new
 `environment_id`, `source_url`, and `source_revision` set to the branch that
 has the hook if it is not merged yet. Its prompt: report raw output, edit
-nothing, and check:
+nothing, answer follow-up questions sent by the session that started it, and
+check:
 
 1. Dotfiles fetched: `~/.claude/CLAUDE.md` does not say "could not be fetched".
 2. `~/.cloud-setup-errors.log`, and that `node_modules` and build output exist
