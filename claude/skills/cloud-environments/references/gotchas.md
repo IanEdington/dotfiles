@@ -159,3 +159,5 @@ Consequences for the mid-session fallback path, which is worth keeping but is ge
 - A comment relay built on GitHub Actions dies with Actions: when account billing fails, every job fails in about 2 seconds with "The job was not started because recent account payments have failed", so CI and the relay stop together without any other signal.
 - Every comment a session posts carries `performed_via_github_app.slug == "claude"`, including ones posted through `curl`; the human's own comments carry none. When every session posts as the same user, that field is the only reliable way to tell the human's approval from an agent's.
 - `ListAgents` in a cloud session lists no other cloud sessions, so `SendMessage` cannot reach them from there.
+
+**Docker Hub rate-limits pulls from cloud sessions** (2026-12-02): `docker pull postgres:17-alpine` returned `429 Too Many Requests` on the first try after starting `dockerd`. Compose-based test databases are unreliable; use the image's own Postgres 16 (`pg_ctlcluster 16 main start`) and create roles in the Setup Script.
