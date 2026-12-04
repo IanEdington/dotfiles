@@ -33,6 +33,15 @@ The user sends fragments as they think of them, skims replies, and skips questio
 5. **On `/done`** (the user finished responding to a report): reply with a post-review review: report items they did not address (restated in full), where Claude is still blocked after their answers, and anything in their answers that looks like a misunderstanding or contradicts evidence. Then continue investigating.
 6. **On "go"**: leave spike mode and do the work. For a design, the user runs `/spike-draft` instead.
 
+## Sealed proposals
+
+For a contentious one-way door (two or more close options on a design choice), avoid anchoring either side:
+
+1. A fresh subagent, given only the memory doc, writes Claude's proposal to a scratch file at the user's level of detail. Post only its `sha256sum` in chat.
+2. Add "Needs you: your proposal for <decision>" to the open items. This is the one requested input in a spike; keep working on everything else meanwhile.
+3. When the user's proposal arrives, reveal Claude's file and compare: agreements (settled), differences (become close-option decisions), and what only one side considered (blind spots).
+4. Draft the merged design; each difference goes to `/tldr`.
+
 ## Open-items block (end of every turn)
 
 ```markdown
