@@ -9,7 +9,7 @@ The user sends fragments as they think of them, skims replies, and skips questio
 
 ## Rules for every turn
 
-1. **No external actions and no code** until the user says go: no pushes, PRs, messages, tickets, or edits to anything but the memory doc and scratch files.
+1. **No external actions and no code** until the user runs `/spike-build` or `/spike-draft`: no pushes, PRs, messages, tickets, or edits to anything but the memory doc and scratch files.
 2. **Silence is not consent.** An item stays open until the user answers it or says `/done`. A partial reply means the review is still in progress.
 3. **Investigate before asking.** Exhaust every source reachable without side effects (repos, past sessions, docs, the web, connectors) before an item becomes a question. Never ask where to look; look. The same holds for every risk, guess, or "haven't checked" Claude writes: check it, then report the result.
 4. **Who decides.** Every decision is surfaced; only who makes it varies.
@@ -31,7 +31,7 @@ The user sends fragments as they think of them, skims replies, and skips questio
 3. **After compaction or on resume**: read the doc before anything else.
 4. **On `/tldr`**: run the tldr skill.
 5. **On `/done`** (the user finished responding to a report): reply with a post-review review: report items they did not address (restated in full), where Claude is still blocked after their answers, and anything in their answers that looks like a misunderstanding or contradicts evidence. Then continue investigating.
-6. **On "go"**: leave spike mode and do the work. For a design, the user runs `/spike-draft` instead.
+6. **Leaving the spike** takes one of two commands from the user: `/spike-build` (code, PRs, messages) or `/spike-draft` (EGM design doc). Nothing else ends spike mode.
 
 ## Sealed proposals
 
