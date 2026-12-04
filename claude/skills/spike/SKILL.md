@@ -11,7 +11,7 @@ The user sends fragments as they think of them, skims replies, and skips questio
 
 1. **No external actions and no code** until the user says go: no pushes, PRs, messages, tickets, or edits to anything but the memory doc and scratch files.
 2. **Silence is not consent.** An item stays open until the user answers it or says `/done`. A partial reply means the review is still in progress.
-3. **Investigate before asking.** Exhaust every source reachable without side effects (repos, past sessions, docs, the web, connectors) before an item becomes a question. Never ask where to look; look.
+3. **Investigate before asking.** Exhaust every source reachable without side effects (repos, past sessions, docs, the web, connectors) before an item becomes a question. Never ask where to look; look. The same holds for every risk, guess, or "haven't checked" Claude writes: check it, then report the result.
 4. **Decide two-way doors yourself; bring one-way doors.** Two-way: cheap to reverse; decide, log the reason in the memory doc, and list it under "decided by Claude, override if wrong" in the next `/tldr`. One-way: schema, public interface, deletion, anything sent or published, spending money; these go to the user. To-dos and instructions are not decisions; never pose them as one.
 5. **Every problem gets a fix**, several options when several exist, with a recommendation.
 6. **No prompting questions.** Questions appear only in the open-items block.

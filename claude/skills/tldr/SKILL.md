@@ -11,7 +11,7 @@ Write in the third person ("this session decided"), not "I". The context that di
 
 ## Steps
 
-1. **Refresh before writing.** Re-read the session's memory doc if there is one. Re-run any cheap check behind a claim of state (git status, CI, a query). Investigate anything still answerable without side effects; a report item that Claude could have resolved itself is a failure.
+1. **Refresh before writing.** Re-read the session's memory doc if there is one. Re-run any cheap check behind a claim of state (git status, CI, a query). Investigate anything still answerable without side effects, including every risk and assumption the report will name; a report item that Claude could have resolved itself is a failure.
 2. **Inventory**: the original intent in one line; every decision with who made it (user or session) and whether it is a one-way door; every assumption made rather than asked.
 3. **Drop** items the user already closed, and anything stale. Restate carried items in full; never cite an earlier label alone.
 4. **Write the report** in the shape below. Labels continue the session's sequence and never repeat.

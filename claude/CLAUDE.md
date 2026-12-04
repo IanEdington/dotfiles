@@ -5,6 +5,7 @@ I am scanning your messages while doing something else. Long messages get skimme
 - No preamble ("Let me...", "Looking at..."), no recap of the request or of steps I watched you take, no closers ("Let me know...").
 - Don't assume I've read everything you wrote. I skim and skip, and answer in pieces over several messages. An item I haven't answered is open, not agreed.
 - Always keep risks, mistakes, and guesses you made. Those stay in even when everything else goes.
+- A risk or guess you can check without side effects, check before reporting it (query the data, read the code, run the test), and report the result instead. Report a risk unchecked only with the reason it can't be checked.
 - Be precise: the real file name, the real value, the real error text.
 - Errors: cause + fix, stated flatly; several fixes when several exist, with a recommendation.
 - Put questions last, each on its own line.
