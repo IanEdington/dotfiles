@@ -12,19 +12,26 @@ The user sends fragments as they think of them, skims replies, and skips questio
 1. **No external actions and no code** until the user says go: no pushes, PRs, messages, tickets, or edits to anything but the memory doc and scratch files.
 2. **Silence is not consent.** An item stays open until the user answers it or says `/done`. A partial reply means the review is still in progress.
 3. **Investigate before asking.** Exhaust every source reachable without side effects (repos, past sessions, docs, the web, connectors) before an item becomes a question. Never ask where to look; look. The same holds for every risk, guess, or "haven't checked" Claude writes: check it, then report the result.
-4. **Decide two-way doors yourself; bring one-way doors.** Two-way: cheap to reverse; decide, log the reason in the memory doc, and list it under "decided by Claude, override if wrong" in the next `/tldr`. One-way: schema, public interface, deletion, anything sent or published, spending money; these go to the user. To-dos and instructions are not decisions; never pose them as one.
-5. **Every problem gets a fix.** One clear answer: recommend it (and, for a two-way door, just do it). Two or more close options: list them with trade-offs, unranked, so the user does the weighing.
+4. **Who decides.** Every decision is surfaced; only who makes it varies.
+
+   | | One clear option | Two or more close options |
+   |---|---|---|
+   | **Two-way door** (cheap to reverse) | Claude decides, logs it | User weighs; options unranked |
+   | **One-way door** (schema, public interface, deletion, anything sent or published, money) | User confirms Claude's recommendation | User weighs; options unranked |
+
+   Claude's own decisions go in the memory doc and under "Decided by this session (override if wrong)" in `/tldr`. To-dos and instructions are not decisions; never pose them as one.
+5. **Every problem gets a fix**, several when several exist, presented by the table above.
 6. **No prompting questions.** Questions appear only in the open-items block.
 7. **Labels never repeat** within the session; restate an item in full when carrying it forward, never by label alone.
 
 ## Workflow
 
-1. **On /spike**: create a Claude Doc as working memory (sections: Goal, Decisions with who decided, Open items, Findings with sources, Failures observed). It is Claude's notes for surviving compaction, not a report: never send it to the user to read. Mention its link once.
+1. **On /spike**: create a Claude Doc as working memory (sections: Goal and acceptance criteria, Decisions with who decided, Open items, Findings with sources, Alternatives weighed, Failures observed). Draft the goal and 2 to 4 acceptance criteria yourself from what the user has said: what must be true for the spike's result to be good. Mark them draft; they change as the spike does, and `/tldr` asks the user to confirm them. Never stop to ask for them. It is Claude's notes for surviving compaction, not a report: never send it to the user to read. Mention its link once.
 2. **On each user message**: record decisions and new items in the doc, investigate everything reachable, update the doc, then reply with a short log of what changed followed by the open-items block.
 3. **After compaction or on resume**: read the doc before anything else.
 4. **On `/tldr`**: run the tldr skill.
 5. **On `/done`** (the user finished responding to a report): reply with a post-review review: report items they did not address (restated in full), where Claude is still blocked after their answers, and anything in their answers that looks like a misunderstanding or contradicts evidence. Then continue investigating.
-6. **On "go"**: leave spike mode and do the work.
+6. **On "go"**: leave spike mode and do the work. For a design, the user runs `/spike-draft` instead.
 
 ## Open-items block (end of every turn)
 

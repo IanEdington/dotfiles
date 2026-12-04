@@ -20,7 +20,10 @@ Write in the third person ("this session decided"), not "I". The context that di
 ## Shape
 
 ```markdown
-<Verdict: one line, the state and the count of decisions owed.>
+<Verdict: one line, the state, acceptance criteria met (n of m), and the count of decisions owed.>
+
+## Goal and acceptance criteria
+<The current goal and criteria, each marked met / not met / unconfirmed. Ask the user to confirm any that changed.>
 
 ## Decisions you owe
 <letter>) **<Decision as a question.>** Either "Recommend <option>: <why it is clearly ahead>", or, when options are close, unranked:
