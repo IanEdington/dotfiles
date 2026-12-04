@@ -15,7 +15,7 @@ Write in the third person ("this session decided"), not "I". The context that di
 2. **Inventory**: the original intent in one line; every decision with who made it (user or session) and whether it is a one-way door; every assumption made rather than asked.
 3. **Drop** items the user already closed, and anything stale. Restate carried items in full; never cite an earlier label alone.
 4. **Write the report** in the shape below. Labels continue the session's sequence and never repeat.
-5. **Check**: every lettered item is a real decision (not a to-do), has one recommendation and its trade-off, and names the artifact it is about. Cut anything that fails.
+5. **Check**: every lettered item is a real one-way-door decision (not a to-do), lists its options with trade-offs and no ranking, and names the artifact it is about. Two-way doors go under "Decided by this session". Cut anything that fails.
 
 ## Shape
 
@@ -23,7 +23,9 @@ Write in the third person ("this session decided"), not "I". The context that di
 <Verdict: one line, the state and the count of decisions owed.>
 
 ## Decisions you owe
-<letter>) **<Decision as a question.>** Recommend <option>: <trade-off in one line>.
+<letter>) **<Decision as a question.>**
+- <option>: <what it costs, what it buys>
+- <option>: <what it costs, what it buys>
 
 ## Decided by this session (override if wrong)
 - <two-way-door decision>: <reason>.
@@ -46,4 +48,4 @@ Write in the third person ("this session decided"), not "I". The context that di
 
 An empty section gets one line saying so. Lead with the decisions; keep the whole report short enough to answer between meetings.
 
-Done when: every open item in the session appears exactly once, every decision has a recommendation, and nothing closed by the user is re-listed.
+Done when: every open item in the session appears exactly once, every decision owed lists unranked options with trade-offs, and nothing closed by the user is re-listed.
