@@ -15,7 +15,7 @@ Write in the third person ("this session decided"), not "I". The context that di
 2. **Inventory**: the original intent in one line; every decision with who made it (user or session) and whether it is a one-way door; every assumption made rather than asked.
 3. **Drop** items the user already closed, and anything stale. Restate carried items in full; never cite an earlier label alone.
 4. **Write the report** in the shape below. Labels continue the session's sequence and never repeat.
-5. **Check**: every lettered item is a real one-way-door decision (not a to-do), lists its options with trade-offs and no ranking, and names the artifact it is about. Two-way doors go under "Decided by this session". Cut anything that fails.
+5. **Check**: every lettered item is a real one-way-door decision (not a to-do), carries a recommendation only when one option is clearly ahead (otherwise unranked options with trade-offs), and names the artifact it is about. Two-way doors go under "Decided by this session". Cut anything that fails.
 
 ## Shape
 
@@ -23,7 +23,7 @@ Write in the third person ("this session decided"), not "I". The context that di
 <Verdict: one line, the state and the count of decisions owed.>
 
 ## Decisions you owe
-<letter>) **<Decision as a question.>**
+<letter>) **<Decision as a question.>** Either "Recommend <option>: <why it is clearly ahead>", or, when options are close, unranked:
 - <option>: <what it costs, what it buys>
 - <option>: <what it costs, what it buys>
 
@@ -48,4 +48,4 @@ Write in the third person ("this session decided"), not "I". The context that di
 
 An empty section gets one line saying so. Lead with the decisions; keep the whole report short enough to answer between meetings.
 
-Done when: every open item in the session appears exactly once, every decision owed lists unranked options with trade-offs, and nothing closed by the user is re-listed.
+Done when: every open item in the session appears exactly once, every decision owed is either recommended or laid out as close options, and nothing closed by the user is re-listed.
