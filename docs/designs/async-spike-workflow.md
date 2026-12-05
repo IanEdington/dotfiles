@@ -32,7 +32,7 @@ The fix is a mode Ian enters on purpose (not every session works this way), a re
 
 ## Non-Goals
 
-*   **Enforcement by hook.** A Stop hook that rejects a turn without the open-items block is deferred until the skills alone prove insufficient; it would be noisy outside spikes.
+*   **Enforcement by hook.** A Stop hook that rejects a turn without the open-items block is deferred until a spike turn ends without the block twice in real use; it would be noisy outside spikes.
 *   **`skill-eval` measurement.** Ian evaluates through real use and feedback.
 *   **Changing EGM.** `spike-draft` adapts to EGM 0.2.0 as installed.
 *   **Making every session a spike.** The default session keeps its normal behaviour apart from the global CLAUDE.md rules.
