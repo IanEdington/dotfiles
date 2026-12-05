@@ -14,11 +14,11 @@ Ian sends thoughts to a session as they come, often while working in other sessi
 
 Sessions assume the opposite: that each reply is read in full and answered point by point. Three failures follow.
 
-1.  **Silence read as consent.** An item Ian has not answered yet gets treated as agreed. This happened twice in the session that produced this design: a partial reply to a report was taken as a finished review, and a doc was presented as a report for him to read.
-2.  **Asking instead of investigating.** Sessions stop to ask where to look, or ask permission for read-only checks they could run (a production query, a Slack search, checking upstream before patching). Seen in 7 of 37 verified status requests.
-3.  **Reports Ian can't answer in one pass.** Reports run past 40 lines (7/37), present to-dos as decisions (7/37), re-list stale items (6/37), and rest on assumptions Ian has to correct (8/37).
+1.  **Silence read as consent.** An item Ian has not answered yet gets treated as agreed. In the session that produced this design, a partial reply to a report was taken as a finished review.
+2.  **Asking instead of investigating.** Sessions stop to ask where to look, or ask permission for read-only checks they could run (a production query, a Slack search, checking upstream before patching). Seen in 7 of 37 status requests (15 cloud sessions and 22 local CLI transcripts in which Ian asked for status, each confirmed by reading the request and the reply).
+3.  **Reports Ian can't answer in one pass.** Reports run past 40 lines (7/37), present to-dos as decisions (7/37), re-list stale items (6/37), rest on assumptions Ian has to correct (8/37), and treat Claude's working notes as a report for Ian (this session).
 
-The fix is a mode Ian enters on purpose (not every session works this way), a report shaped by what he actually answers quickly, and explicit commands for the points where silence would otherwise be read as a decision.
+The fix is a mode Ian enters on purpose (not every session works this way), a report shaped by what he can answer by letter, and explicit commands for the points where silence would otherwise be read as a decision.
 
 ## Goals
 
@@ -42,8 +42,8 @@ The fix is a mode Ian enters on purpose (not every session works this way), a re
 Checkable by reading the skill files and CLAUDE.md, without a runtime test:
 
 1.  `tldr` lists every item Claude is blocked on and every unanswered item, and no rule lets an item drop without Ian's answer or a logged Claude decision.
-2.  Every decision in Key Decisions is applied to a skill or CLAUDE.md line, or listed as left out.
-3.  Every skill rule traces to a documented failure or an Ian decision.
+2.  Every decision in Who decides and Alternatives Considered is applied to a skill or CLAUDE.md line, or listed as left out.
+3.  Every skill rule traces to a failure in The Problem or an Ian decision.
 4.  A fresh reviewer can explain the workflow from this document alone.
 
 ## Technical Plan
@@ -79,10 +79,10 @@ Every decision is surfaced; the rule sets only its owner.
 
 | | One clear option | Close options |
 |---|---|---|
-| Two-way door | Claude decides and logs it | Ian weighs, unranked |
+| Two-way door | Claude decides and logs it; `/tldr` lists it under "Decided by this session" | Ian weighs, unranked |
 | One-way door (schema, public interface, deletion, anything sent, money) | Ian confirms Claude's recommendation | Ian weighs, unranked |
 
-Unranked close options follow EGM's reasoning ([google/elephant-goldfish-model#157](https://github.com/google/elephant-goldfish-model/pull/157)): the owner carries the decision's consequences, so Claude does not tilt it.
+Unranked close options follow EGM's reasoning ([google/elephant-goldfish-model#157](https://github.com/google/elephant-goldfish-model/pull/157)): the owner carries the decision's consequences, so Claude does not tilt it. When Claude is unsure whether a door is one-way, it treats it as one-way.
 
 ### Working memory
 
@@ -94,7 +94,7 @@ Ends every spike turn, with empty lines omitted:
 
 ```markdown
 **Open**
-- Needs you: <one-way-door decisions>
+- Needs you: <decisions Ian owes: clear one-way doors, and close options of either kind>
 - Ambiguous: <items with the readings considered>
 - Blocked: <what Claude cannot investigate, and why>
 - Running: <background work>
@@ -106,11 +106,11 @@ For a contentious one-way door: a fresh subagent, given only the memory doc, wri
 
 ### Labels
 
-Every label in a session comes from `abcdefghjkmpqrstuvwxz23456789` and never repeats. A carried item is restated in full, because a reused label led Claude to act on the wrong item.
+Labels follow the global CLAUDE.md sequence, wrapping at the end, but skip any label still on an open item. A carried item is restated in full, because a reused label led Claude to act on the wrong item.
 
 ### Exits
 
-Only `/spike-build` and `/spike-draft` end a spike. `spike-draft` reads `installPath` for `egm@egm` from `~/.claude/plugins/installed_plugins.json` and follows `docs/claude.md` and `skills/egm-draft/SKILL.md` directly, because EGM's skills refuse the Skill tool. EGM's rules, including one question per gate, govern from that point.
+Only `/spike-build` and `/spike-draft` end a spike. `spike-draft` reads `installPath` for `egm@egm` from `~/.claude/plugins/installed_plugins.json` and follows `docs/claude.md` and `skills/egm-draft/SKILL.md` directly, because EGM's skills refuse the Skill tool. If either file is missing, it stops and gives Ian EGM's install commands. EGM's rules, including one question per gate, govern from that point.
 
 ## Alternatives Considered
 
@@ -162,10 +162,10 @@ Decided by Claude after Ian named the options: two-way door, one clear order (du
 Each acceptance criterion is checked by reading the files:
 
 1.  `tldr` Steps 2 and 3 and the `spike` rule 2 contain no path that drops an item without Ian's answer or a logged decision.
-2.  Each Key Decisions row maps to a line in the table above or to Non-Goals.
-3.  Each `spike` and `tldr` rule maps to a row in The Problem, the gap list, or an Ian decision.
+2.  Each decision in Who decides and Alternatives Considered maps to a row in the Detailed Implementation table or to Non-Goals.
+3.  Each `spike` and `tldr` rule maps to a failure in The Problem or an Ian decision.
 4.  `/egm:egm-review` on this document; the comprehension reviewer's summary matches the workflow diagram.
 
 ## Open Questions
 
-*   **Consent-by-omission rate**: transcripts confirmed no case (messages truncated to 300 characters, about 60% of cloud sessions unreadable). Real use is the only remaining measure.
+*   **Does silence-as-consent happen outside this session?** Transcript review found no instance, but coverage was limited (messages truncated to 300 characters; about 60% of cloud sessions unreadable). If real use shows none, `spike` rule 2 may be stricter than needed.

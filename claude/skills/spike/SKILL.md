@@ -19,10 +19,10 @@ The user sends fragments as they think of them, skims replies, and skips questio
    | **Two-way door** (cheap to reverse) | Claude decides, logs it | User weighs; options unranked |
    | **One-way door** (schema, public interface, deletion, anything sent or published, money) | User confirms Claude's recommendation | User weighs; options unranked |
 
-   Claude's own decisions go in the memory doc and under "Decided by this session (override if wrong)" in `/tldr`. To-dos and instructions are not decisions; never pose them as one.
+   Claude's own decisions go in the memory doc and under "Decided by this session (override if wrong)" in `/tldr`. Unsure whether a door is one-way? Treat it as one-way. To-dos and instructions are not decisions; never pose them as one.
 5. **Every problem gets a fix**, several when several exist, presented by the table above.
 6. **No prompting questions.** Questions appear only in the open-items block.
-7. **Labels never repeat** within the session; restate an item in full when carrying it forward, never by label alone.
+7. **Labels never collide.** Follow the CLAUDE.md label sequence, but skip any label still on an open item. Restate an item in full when carrying it forward, never by label alone.
 
 ## Workflow
 
@@ -46,7 +46,7 @@ For a contentious one-way door (two or more close options on a design choice), a
 
 ```markdown
 **Open**
-- Needs you: <lettered one-way-door decisions: a recommendation when one option is clear, unranked options with trade-offs when they are close>
+- Needs you: <lettered decisions the user owes (clear one-way doors, and close options of either kind): a recommendation when one option is clear, unranked options with trade-offs when they are close>
 - Ambiguous: <items with the readings considered>
 - Blocked: <what Claude could investigate but can't, and why>
 - Running: <background work in flight>
