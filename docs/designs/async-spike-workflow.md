@@ -152,8 +152,7 @@ The memory doc is a Claude Doc titled `Spike: <topic>`. Claude Docs are artifact
 When the Claude Docs connector is unavailable, Claude uses the first available of:
 
 1.  A private artifact with the same title and sections, published with the artifacts tools; findable the same way.
-2.  A markdown file on a `spike/<topic>` branch of the private repo the spike is about. Never a public repo such as `dotfiles`, and never merged.
-3.  `<scratchpad>/spike-memory.md`, with "Blocked: memory doc is in the scratchpad and is lost when the container is reclaimed" in every open-items block until the spike ends.
+2.  `<scratchpad>/spike-memory.md`, with "Blocked: memory doc is in the scratchpad and is lost when the container is reclaimed" in every open-items block until the spike ends.
 
 Order: durability, then privacy. Several `Spike:` matches go under Ambiguous; Claude picks none.
 
