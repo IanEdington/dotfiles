@@ -13,9 +13,9 @@ Write in the third person ("this session decided"), not "I". The context that di
 
 1. **Refresh before writing.** Re-read the session's memory doc if there is one. Re-run any cheap check behind a claim of state (git status, CI, a query). Investigate anything still answerable without side effects, including every risk and assumption the report will name; a report item that Claude could have resolved itself is a failure.
 2. **Inventory**: the original intent in one line; every decision with who made it (user or session) and whether it is a one-way door; every assumption made rather than asked.
-3. **Drop** items the user already closed, and anything stale. Restate carried items in full; never cite an earlier label alone.
+3. **Drop** items the user already closed or a logged decision closed; nothing else. Restate carried items in full; never cite an earlier label alone.
 4. **Write the report** in the shape below. Labels continue the session's sequence and skip any label still on an open item.
-5. **Check**: every lettered item is a real one-way-door decision (not a to-do), carries a recommendation only when one option is clearly ahead (otherwise unranked options with trade-offs), and names the artifact it is about. Two-way doors go under "Decided by this session". Cut anything that fails.
+5. **Check**: every lettered item is a real decision the user owes (a clear one-way door, or close options of either door type; not a to-do), carries a recommendation only when one option is clearly ahead (otherwise unranked options with trade-offs), and names the artifact it is about. Clear two-way doors go under "Decided by this session". Cut anything that fails.
 
 ## Shape
 

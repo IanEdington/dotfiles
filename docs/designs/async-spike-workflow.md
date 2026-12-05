@@ -23,7 +23,7 @@ The fix is a mode Ian enters on purpose (not every session works this way), a re
 ## Goals
 
 *   No item closes without Ian's answer or a logged Claude decision. A partial reply means the review is still open.
-*   Before asking, Claude exhausts every source it can reach without side effects, and checks every risk or guess it is about to report.
+*   Before asking, Claude checks what it can reach without side effects, stopping when a source settles the item. It reports a risk or guess unchecked only with the reason it cannot be checked.
 *   Every spike turn ends with a standing list of what Claude is blocked on: decisions Ian owes, ambiguities, investigations Claude cannot run and why, and work in flight.
 *   Every decision is surfaced, with its owner set by a fixed rule: Claude decides clear, cheap-to-reverse choices and logs them; clear one-way choices get a recommendation for Ian to confirm; close options go to Ian unranked.
 *   `/tldr` produces a report Ian can answer item by item, by letter, across several messages.
@@ -39,7 +39,7 @@ The fix is a mode Ian enters on purpose (not every session works this way), a re
 
 ## Acceptance Criteria
 
-Checkable by reading the skill files and CLAUDE.md, without a runtime test:
+Criteria 1 to 3 are checkable by reading the skill files and CLAUDE.md; criterion 4 by review of this document:
 
 1.  `tldr` lists every item Claude is blocked on and every unanswered item, and no rule lets an item drop without Ian's answer or a logged Claude decision.
 2.  Every decision in Who decides and Alternatives Considered is applied to a skill or CLAUDE.md line, or listed as left out.
@@ -137,7 +137,7 @@ Only `/spike-build` and `/spike-draft` end a spike. `spike-draft` reads `install
 
 | File | Change | Why |
 |---|---|---|
-| `claude/skills/spike/SKILL.md` (new) | Description triggers on `/spike`, "dump", "just collect for now", and `/done`. Body: seven turn rules (no external actions or code; silence is not consent; investigate before asking, including every named risk; who-decides table; every problem gets a fix; no prompting questions; labels never repeat), the six-step workflow, sealed proposals, and the open-items block format | Carries every spike-only rule, so normal sessions are unaffected |
+| `claude/skills/spike/SKILL.md` (new) | Description triggers on `/spike`, "dump", "just collect for now", and `/done`. Body: seven turn rules (no external actions or code; silence is not consent, and `/done` ends a review pass without closing items; investigate before asking, including every named risk; who-decides table; every problem gets a fix; no prompting questions; labels never collide), the six-step workflow, sealed proposals, and the open-items block format | Carries every spike-only rule, so normal sessions are unaffected |
 | `claude/skills/tldr/SKILL.md` (new) | Description triggers on `/tldr` and "where are we" phrasings. Body: refresh, inventory, drop, write, check steps; the report shape; done-when | Usable inside or outside a spike, so it is its own skill |
 | `claude/skills/spike-build/SKILL.md` (new) | Readiness check against the memory doc, plan, build, PR body from the doc, verify acceptance criteria | Explicit exit into implementation |
 | `claude/skills/spike-draft/SKILL.md` (new) | Readiness check, brief to `<scratchpad>/concepts_brief.md` in EGM's format, locate EGM via `installed_plugins.json`, follow egm-draft in-thread | Explicit exit into a design doc; EGM's skills refuse the Skill tool |
@@ -155,15 +155,15 @@ When the Claude Docs connector is unavailable, Claude uses the first available o
 2.  A markdown file on a `spike/<topic>` branch of the private repo the spike is about. Never a public repo such as `dotfiles`, and never merged.
 3.  `<scratchpad>/spike-memory.md`, with "Blocked: memory doc is in the scratchpad and is lost when the container is reclaimed" in every open-items block until the spike ends.
 
-Decided by Claude after Ian named the options: two-way door, one clear order (durability, then privacy).
+Order: durability, then privacy. Several `Spike:` matches go under Ambiguous; Claude picks none.
 
 ### Verification
 
-Each acceptance criterion is checked by reading the files:
+Each acceptance criterion is checked as follows:
 
-1.  `tldr` Steps 2 and 3 and the `spike` rule 2 contain no path that drops an item without Ian's answer or a logged decision.
-2.  Each decision in Who decides and Alternatives Considered maps to a row in the Detailed Implementation table or to Non-Goals.
-3.  Each `spike` and `tldr` rule maps to a failure in The Problem or an Ian decision.
+1.  `tldr` steps 3 and 5 and `spike` rule 2 contain no step or rule that drops an item without Ian's answer or a logged decision.
+2.  Each Who decides rule appears in a skill or CLAUDE.md line; each rejected alternative in Alternatives Considered has no implementation in the skills.
+3.  Each rule in the four skills maps to a failure in The Problem or an Ian decision.
 4.  `/egm:egm-review` on this document; the comprehension reviewer's summary matches the workflow diagram.
 
 ## Open Questions

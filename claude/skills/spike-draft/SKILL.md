@@ -15,7 +15,7 @@ This is the fixed switch point from brainstorming to drafting. After it, the ses
    - **Goals vs. Non-Goals**, including the acceptance criteria.
    - **Alternatives Weighed**: every rejected option with its reason and who rejected it.
    - **Key Decisions & Staging for Next Steps**: each decision with who made it.
-3. **Find EGM.** Read `~/.claude/plugins/installed_plugins.json` and take `installPath` for `egm@egm`. That is the plugin root; use it wherever EGM's files say `${CLAUDE_PLUGIN_ROOT}`. If EGM is not installed, give the user the install commands from its README and stop.
+3. **Find EGM.** Read `~/.claude/plugins/installed_plugins.json` and take `installPath` for `egm@egm`. That is the plugin root; use it wherever EGM's files say `${CLAUDE_PLUGIN_ROOT}`. If EGM is not installed, or `<root>/docs/claude.md` or `<root>/skills/egm-draft/SKILL.md` is missing, give the user the install commands from its README and stop.
 4. **Run egm-draft in this session.** EGM's skills refuse the Skill tool, so read `<root>/docs/claude.md`, then `<root>/skills/egm-draft/SKILL.md`, and follow it with the brief's absolute path as its input.
 5. From here EGM's rules govern drafting, including its one question at a time. The spike rules no longer apply.
 
