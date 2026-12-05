@@ -67,7 +67,7 @@ use the ref in the URL; cloud-setup.sh downloads the tarball at
 | No pushes to `main` / `master` | `permissions.deny` in `settings.json` for named targets; `PreToolUse` hook `hooks/block-push-from-main.sh` for any push while `main` or `master` is checked out | Deny rules only see command text, so they miss a bare `git push` |
 | Staging another session's files | `PreToolUse` hook `hooks/block-dir-add.sh`, local only | Local sessions can share a checkout; `git add <dir>`, `.`, or `-A` is denied when it would stage untracked files not named explicitly |
 | 1Password SSH agent failures | `PostToolUse` hook `hooks/onepassword-agent-hint.sh` | Stops Claude from disabling commit signing when 1Password is locked |
-| PR check-in timing | `PostToolUse` hook `hooks/pr-followup-hint.sh`, cloud only | Injected after `git push` or `gh pr create`; the desktop app forbids scheduling check-ins |
+| PR check-in timing | `PostToolUse` hook `hooks/pr-followup-hint.sh`, cloud only | Injected after `git push`; keeps one check-in pending, 50 minutes after the latest push; the desktop app forbids scheduling check-ins |
 | Remote Control | `remoteControlAtStartup` in `settings.json` | PR attribution links the session only when Remote Control is on |
 
 `~/.claude.json` also holds OAuth state and per-project trust; it is managed
