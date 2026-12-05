@@ -94,6 +94,14 @@ fi
 ln -sfn "claude-${CLAUDE_ENVIRONMENT}.md" "${CLAUDE_TARGET_DIR}/claude-environment.md"
 echo "[cloud-setup] Environment: ${CLAUDE_ENVIRONMENT}"
 
+# git/install links this as the global excludes file on local machines; cloud
+# sessions need it too so EGM's drafting scratch never gets committed.
+if [ -f "${CLONE_DIR}/git/ignore" ]; then
+  mkdir -p "${HOME}/.config/git"
+  cp "${CLONE_DIR}/git/ignore" "${HOME}/.config/git/ignore"
+  git config --global core.excludesfile "${HOME}/.config/git/ignore"
+fi
+
 # Claude Code installs settings-declared plugins only after the session's
 # first message, but registers plugin agents at process start, so a fresh
 # session would not see them until it restarts. Installing here puts them in
