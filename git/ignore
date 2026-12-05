@@ -45,3 +45,7 @@ Temporary Items
 
 # Playwright MCP snapshots and screenshots
 .playwright-mcp/
+
+# EGM drafting scratch (egm-brainstorm / egm-draft)
+concepts_brief.md
+design_draft.md
