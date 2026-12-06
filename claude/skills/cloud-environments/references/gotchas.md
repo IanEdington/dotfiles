@@ -91,6 +91,7 @@
 
 - Do NOT add an anonymous `git clone` fallback — the setup phase cannot clone a private repo without a token (see the credential model section), so it fails exactly when the fallback is needed. The tokened tarball above is the fallback.
 - Log failures to `~/.cloud-setup-errors.log`, append-only (I already check this at every session start, so reusing it costs nothing new — just make sure anything that truncates the file runs _before_ anything that appends to it).
+- A `SessionStart` hook that logs to `~/.cloud-setup-errors.log` deletes its own line first (`sed -i '/^<repo>: <message prefix>/d' ~/.cloud-setup-errors.log`), then appends only on a fresh failure. A resumed container keeps the log but skips the setup script that truncates it, so an append-only hook keeps reporting a failure after it is fixed. Log git's first stderr line too, not `2>/dev/null`, or the cause is lost.
 - A local `.claude/setup-env.sh` convenience wrapper should just delegate to the same canonical script, never a second copy to keep in sync.
 - Avoid the tempting alternative of an orphan git branch + CI workflow that builds and caches dependency output as a tarball — it can work, but it's a lot of undebuggable machinery that doesn't transfer between repos. Only reach for it if Setup Script genuinely can't do the job.
 
