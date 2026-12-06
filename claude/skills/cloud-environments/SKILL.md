@@ -110,8 +110,9 @@ Pattern that works well:
 4. Log failures append-only to `~/.cloud-setup-errors.log` and append
    `|| true` to non-critical commands so one flaky install does not brick the
    environment. Anything that truncates the log must run before anything
-   that appends. A `SessionStart` hook that logs there deletes its own line
-   before retrying: resumed containers skip the setup script's truncation.
+   that appends. A `SessionStart` hook that logs there deletes only its own
+   line before retrying; setup-script lines stay until the cached container
+   is rebuilt.
 5. A local convenience wrapper should delegate to the same canonical script,
    never be a second copy to keep in sync.
 6. Avoid orphan-branch-plus-CI tarball caching schemes; they are
