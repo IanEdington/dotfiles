@@ -22,7 +22,7 @@ server can be built from scratch by rerunning it.
 1. Create an Ubuntu 24.04 server with `cloud-init.yaml` as its user data.
    First boot creates `ian` (SSH keys from github.com/IanEdington.keys, sudo)
    and `claude` (no sudo, no SSH login), clones the dotfiles for both, and
-   runs the playbook. The box starts locked down: sandbox on, no setup phase.
+   runs the playbook. The box starts locked down: no setup phase.
    Progress: `sudo tail -f /var/log/cloud-init-output.log`.
 2. `mosh ian@<box>`, then as `claude` (`sudo -iu claude`):
    - `claude` once, then `/login`
@@ -119,7 +119,7 @@ bootstrap --tags claude      # one role
 | `python` | uv (installed without editing shell files), Python 3.13, and `yt-dlp` as a uv tool |
 | `ssh_client` | `~/.ssh/config` includes `~/.ssh/config.d/*` (one file per staging host, written by `bin/new-staging-key`), never forwards the agent, and offers only the configured key |
 | `claude` | Links `~/.claude` to `dotfiles/claude` and selects `claude-box.md` as the environment section. Installs Claude Code with the native installer if `~/.local/bin/claude` is missing. Registers the Playwright MCP with headless Chrome, writing snapshots to `~/.cache/playwright-mcp` instead of the current directory. On a box that already had a real `~/.claude`, copies its runtime state (login, sessions) over first and keeps the old directory as `~/.claude.pre-dotfiles-<timestamp>` |
-| `sandbox` | bubblewrap and socat, the AppArmor profile Ubuntu 24.04 needs for `bwrap`, and a root-owned policy (`/etc/claude-code/managed-settings.d/20-sandbox.json`): the Bash sandbox on (off during the setup phase), a short allowlist of hosts for sandboxed commands, `~/.ssh`, the GitHub tokens and the browser profile hidden from sandboxed commands and from the Read tool, `~/.ssh` closed to the edit tools, `ssh`/`scp`/`sftp`/`rsync` asking first except plain `ssh <alias> '<command>'` to an alias in `sandbox_trusted_ssh_hosts` (a managed PreToolUse hook, `ssh_trusted_hosts.py`, installed root-owned in `/usr/local/lib/claude-box`), GitHub-authenticating commands (`gh`, `git push/fetch/pull/clone/ls-remote`) run outside the sandbox, and `--dangerously-skip-permissions` disabled |
+| `sandbox` | A root-owned policy (`/etc/claude-code/managed-settings.d/20-sandbox.json`): Claude Code's Bash sandbox off, because its seccomp helper needs nested user namespaces that Ubuntu's `bwrap-userns-restrict` AppArmor profile denies and that hardening is kept; `~/.ssh` and the GitHub tokens denied to the Read tool, `~/.ssh` closed to the edit tools, `ssh`/`scp`/`sftp`/`rsync` asking first except plain `ssh <alias> '<command>'` to an alias in `sandbox_trusted_ssh_hosts` (a managed PreToolUse hook, `ssh_trusted_hosts.py`, installed root-owned in `/usr/local/lib/claude-box`), and `--dangerously-skip-permissions` disabled. Removes the `/etc/apparmor.d/bwrap` profile older versions installed |
 | `remote_control` | `claude remote-control --name <hostname>` as a `systemd --user` service in `~/code`, restarting on exit (it quits after ~10 minutes without network) and running from boot via lingering. Marks `~/code` trusted in `~/.claude.json` (`projects[...].hasTrustDialogAccepted`, the documented manual route), since the trust prompt needs a terminal |
 
 Two variables decide whose environment is configured:
@@ -136,18 +136,14 @@ present.
 
 ### Setup phase
 
-While a box is being set up, Claude needs `sudo`, and Claude Code never runs
-a command that starts with `sudo` outside the Bash sandbox. So during setup,
-`/etc/claude-box/vars.yml` holds:
+While a box is being set up, Claude needs `sudo`, so the box user keeps it
+until the lockdown. During setup, `/etc/claude-box/vars.yml` holds:
 
 ```yaml
 box_setup_phase: true
 ```
 
-The sandbox policy is installed but `sandbox.enabled` is false; the
-permission rules and the ssh hook (hidden credentials, asking before `ssh`)
-apply regardless.
-The lockdown removes the flag, which turns the sandbox on.
+The lockdown role runs only once the flag is removed.
 
 ### Ending the setup phase (lockdown)
 
@@ -159,8 +155,8 @@ For a box that was set up with `box_setup_phase: true` (the first droplet):
 2. From your own machine, check `mosh ian@<box>` and `sudo -n true` work.
 3. As `ian`, remove `box_setup_phase` from `/etc/claude-box/vars.yml` and run
    `BOX_USER=claude bash ~/code/dotfiles/claude-box/bootstrap` from ian's
-   clone. The lockdown role removes claude's sudo, allows only `ian` over SSH,
-   and the sandbox turns on. It refuses to run until `ian` has SSH keys.
+   clone. The lockdown role removes claude's sudo, and allows only `ian` over SSH.
+   It refuses to run until `ian` has SSH keys.
 
 From then on, run the playbook only as `ian`, from ian's clone, after
 reviewing what changed: `git -C ~/code/dotfiles pull` then `git log -p`
@@ -186,20 +182,8 @@ sudo -u claude XDG_RUNTIME_DIR=/run/user/$(id -u claude) \
 Then open claude.ai/code and pick the box's environment. Logs: `sudo journalctl _UID=$(id -u claude) --user-unit claude-remote-control`
 (as the admin), or `journalctl --user -u claude-remote-control` as `claude`.
 
-### Sandbox notes
+### Permission notes
 
-- GitHub tokens are hidden from sandboxed commands rather than masked.
-  Masking (the proxy swapping a placeholder for the real token) was tested
-  and dropped: git sends tokens base64-encoded in Basic auth, so the
-  placeholder reached GitHub unchanged, and requests carrying a placeholder
-  to `api.github.com` hung. The commands that authenticate to GitHub run
-  outside the sandbox instead.
-- Claude Code keeps some call shapes sandboxed even when excluded, for
-  example anything starting with `sudo`, or `git clone` into an absolute or
-  `~` path. Clone with a relative path from `~/code`.
-- Inside the sandbox, `git status` can list empty files such as `.bashrc` or
-  `.mcp.json`: placeholders the sandbox holds over protected paths while a
-  command runs. They disappear afterwards; never `git add` them.
 - Permission rules read `/path` as relative to the settings file. Use `~/` or
   `//` for absolute paths.
 - More confirmed findings: [self-hosted-environment-pitfalls.md](self-hosted-environment-pitfalls.md).
@@ -314,11 +298,10 @@ sandbox_trusted_ssh_hosts: [staging]
 Only the plain form `ssh <alias> '<remote command>'` runs without asking: one
 argument after the alias, single-quoted, double-quoted with nothing the local
 shell expands, or one bare word. Operators and `$(...)` inside the quotes run
-on the staging server and are fine. Anything else still asks, because it would
-run on the box outside the sandbox: ssh flags (`-o ProxyCommand=` runs a local
+on the staging server and are fine. Anything else still asks, because it could
+run arbitrary commands on the box: ssh flags (`-o ProxyCommand=` runs a local
 command), a second command, pipes, redirects, heredocs, and expansions outside
-the quotes. That plain form is also the only one the sandbox exclusion
-matches, so other shapes stay sandboxed and fail to resolve the host anyway.
+the quotes.
 The hook trusts the alias's `~/.ssh/config.d` file, which is why the edit
 tools are denied `~/.ssh`. Hook tests:
 `cd claude-box/roles/sandbox/files && python3 -m unittest test_ssh_trusted_hosts`.

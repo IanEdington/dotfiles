@@ -7,30 +7,6 @@ new confirmed discoveries here, with the date.
 
 ## Git and GitHub
 
-**A private clone fails with `could not read Username` when it runs inside the
-sandbox.** The sandbox hides `~/.config/github-tokens`, so the credential
-helper has nothing to return. Confirmed 2026-11-13 on `IanEdington/pkm` and
-`IanEdington/personal-assistant`:
-
-| Command | Result |
-|---|---|
-| `git clone <url> /home/claude/code/ianedington/pkm` (absolute destination) | `fatal: could not read Username for 'https://github.com/IanEdington/pkm.git': No such device or address` |
-| `cd ~/code && mkdir -p ianedington && git clone <url> ianedington/pkm && ...` (compound command) | same error |
-| `git clone <url> ianedington/pkm` (plain, relative destination, working directory `~/code`) | works |
-| `git -C ~/code/dotfiles push --set-upstream origin <branch>` | `fatal: could not read Username for 'https://github.com/IanEdington/dotfiles'` |
-| `cd ~/code/dotfiles` as its own command, then plain `git push --set-upstream origin <branch>` | works |
-
-Run each network git command (`clone`, `push`, `fetch`, `pull`) as its own
-plain command starting with `git`, with no `git -C`. Clone to a destination
-relative to `~/code`; push from inside the repo after a standalone `cd`. A
-private `gpo/gpo-ca` clone inside a `cd ... && git clone ...` chain also
-succeeded, so the sandbox-versus-excluded rule is not fully pinned down; the
-plain relative form is the only shape that worked every time. See "Sandbox notes" in `README.md`.
-
-**`gh` inside the sandbox reports `You are not logged into any GitHub hosts`.**
-Tokens are invisible there. Run `gh` as its own command so it executes outside
-the sandbox, where `bin/gh` picks the token for the repo's owner.
-
 **`gh search --owner <org>` returns only what the token for the current
 directory's owner can see.** `bin/gh` picks the token from `-R/--repo`, else
 from the working directory's `origin`; it does not read `--owner`. Run from
@@ -46,7 +22,7 @@ gh search commits --owner gpo --author IanEdington --committer-date '>=2026-05-1
   --json repository --jq '[.[].repository.fullName] | group_by(.) | map({repo: .[0], n: length})'
 ```
 
-Do the `cd` as its own command. Fine-grained tokens cover only the repos
+Fine-grained tokens cover only the repos
 selected when they were created, so a repo missing from the result can also be
 outside its token.
 
@@ -61,24 +37,25 @@ without an error. Use `gh` per owner for activity sweeps. Confirmed
 
 ## Filesystem
 
-**`mv` of a directory under `~/code` can fail with `Device or resource busy`.**
-Confirmed 2026-11-13 moving `~/code/qomon-automations` into
-`~/code/trelliscommons/`. The directory is probably a mount point inside the
-sandbox. Clone a second copy at the destination and have Ian delete the
-original from outside the sandbox.
-
 **`~/code/dotfiles/claude/` is the live `~/.claude`, so `git status` there lists
 dozens of untracked entries** (`claude/.cc-writes`, `claude/access-audit`,
 `claude/agents`, `claude/daemon.json`, `claude/ide`, and more). Stage by
-explicit path; never `git add -A` or `git add .` in the dotfiles repo. Several
-of those directories are unreadable to the sandbox, so `rg` over the repo
-prints `Permission denied (os error 13)` for each; pass `--glob '!claude/*'`
-or search a subdirectory.
+explicit path; never `git add -A` or `git add .` in the dotfiles repo.
 
-**`~/code` holds character-device placeholders** (`.bashrc`, `.gitconfig`,
-`.mcp.json`, `.idea`, `.vscode`, and others, owned by `nobody:nogroup`). They
-are the sandbox's masks over protected paths, not files. Do not remove or
-stage them.
+## Sandbox
+
+**Claude Code's Bash sandbox cannot start under Ubuntu's AppArmor userns
+restriction.** Every Bash command fails before running with `apply-seccomp:
+write /proc/self/setgroups (nested userns is capability-restricted; caller
+must provide CAP_SYS_ADMIN): Permission denied`. Ubuntu's
+`/etc/apparmor.d/bwrap-userns-restrict` stacks bwrap's children under
+`unpriv_bwrap`, which denies capabilities, and the seccomp helper needs a
+nested user namespace. With that profile unloaded, `bwrap --unshare-user --
+unshare --user --map-root-user true` succeeds as `claude`; with it loaded it
+fails with `write failed /proc/self/uid_map: Operation not permitted`.
+`sandbox.enableWeakerNestedSandbox: true` does not help. Claude Code 2.1.311,
+kernel 7.0.0-44, confirmed 2026-12-07. The box keeps Ubuntu's profile and runs
+with the sandbox off.
 
 ## Commands and timing
 
