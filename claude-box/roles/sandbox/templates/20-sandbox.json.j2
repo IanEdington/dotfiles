@@ -27,20 +27,8 @@
       }
     ]
   },
+{#- Off: see the comment in tasks/main.yml. #}
   "sandbox": {
-    "enabled": {{ (not box_setup_phase) | to_json }},
-    "failIfUnavailable": true,
-    "allowUnsandboxedCommands": false,
-    "excludedCommands": {{ (sandbox_remote_shell_commands + sandbox_github_commands) | to_json }},
-    "network": {
-      "allowedDomains": {{ sandbox_allowed_domains | to_json }}
-    },
-    "credentials": {
-      "files": [
-        { "path": "{{ box_home }}/.ssh", "mode": "deny" },
-        { "path": "{{ box_home }}/.config/github-tokens", "mode": "deny" },
-        { "path": "{{ box_home }}/.cache/ms-playwright", "mode": "deny" }
-      ]
-    }
+    "enabled": false
   }
 }

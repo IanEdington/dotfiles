@@ -1,16 +1,20 @@
-# Claude Code's Bash sandbox: bubblewrap for filesystem isolation, socat to
-# route traffic through its filtering proxy.
-- name: Install sandbox dependencies
-  ansible.builtin.apt:
-    name: [bubblewrap, socat]
-    state: present
+# Claude Code's Bash sandbox stays off: since 2.1.220 its seccomp helper needs a
+# nested user namespace, which Ubuntu's bwrap-userns-restrict AppArmor profile
+# denies, and that Ubuntu hardening is kept. Remove the bwrap profile earlier
+# versions of this role installed, which collides with Ubuntu's.
+- name: Unload the old bwrap AppArmor profile
+  ansible.builtin.shell: |
+    set -euo pipefail
+    apparmor_parser --remove /etc/apparmor.d/bwrap
+    apparmor_parser --replace /etc/apparmor.d/bwrap-userns-restrict
+  args:
+    executable: /bin/bash
+    removes: /etc/apparmor.d/bwrap
 
-- name: Allow bwrap to create user namespaces
-  ansible.builtin.copy:
-    src: bwrap.apparmor
-    dest: /etc/apparmor.d/bwrap
-    mode: "0644"
-  notify: Load the bwrap AppArmor profile
+- name: Delete the old bwrap AppArmor profile
+  ansible.builtin.file:
+    path: /etc/apparmor.d/bwrap
+    state: absent
 
 - name: Check the trusted ssh aliases
   ansible.builtin.assert:
