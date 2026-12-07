@@ -8,20 +8,9 @@
 - The git remote here is a local caching proxy, not GitHub directly, and can lag behind reality. If `git log origin/main` looks stale or contradicts what you expect, cross-check with `curl https://raw.githubusercontent.com/<owner>/<repo>/main/<path>` before trusting it.
 
 # Browser Automation
-The image ships Playwright's Chromium at `/opt/pw-browsers/chromium`, not Google Chrome, so the Playwright MCP's default `chrome` channel fails with `Chromium distribution 'chrome' is not found at /opt/google/chrome/chrome`. Register it in the repo's `.mcp.json` with these args:
+The setup script registers the Playwright MCP (`mcp__playwright__*`) at user scope, headless, on the image's Chromium (`/opt/pw-browsers/chromium`). Use it for any browsing; it can navigate, fill and submit forms, upload, download, screenshot, and read console and network logs. A repo's own `.mcp.json` entry named `playwright` overrides it.
 
-```json
-{
-  "mcpServers": {
-    "playwright": {
-      "command": "npx",
-      "args": ["-y", "@playwright/mcp@latest", "--browser", "chromium",
-               "--executable-path", "/opt/pw-browsers/chromium",
-               "--headless", "--isolated"]
-    }
-  }
-}
-```
-
-- For Node scripts, the global `playwright` package finds the browser through `PLAYWRIGHT_BROWSERS_PATH`. A project that pins a different Playwright version needs `executablePath: '/opt/pw-browsers/chromium'`; never hardcode the versioned `chromium-<revision>` path.
-- Chromium goes through the agent proxy, whose CA is already trusted. Hosts outside the environment's network allowlist fail with `net::ERR_TUNNEL_CONNECTION_FAILED`; report the blocked host instead of retrying. Localhost is always reachable.
+- Node scripts can also drive Chromium: `require('playwright')` finds it, and `chromium.launch()` needs no options. A project that pins another Playwright version needs `executablePath: '/opt/pw-browsers/chromium'`. Never run `playwright install`.
+- Headed mode works through `xvfb-run`. Firefox and WebKit are not installed.
+- There is no built-in browser, no Claude in Chrome, no computer use, and no one at the keyboard: when a page needs a CAPTCHA or a sign-in, stop and report the URL.
+- Hosts outside the environment's network allowlist fail with `net::ERR_TUNNEL_CONNECTION_FAILED` (curl: `CONNECT tunnel failed, response 403`). Report the blocked host and suggest rerunning in the Full Access environment instead of retrying. Localhost is always reachable.

@@ -124,5 +124,27 @@ install_declared_plugins() {
 }
 install_declared_plugins
 
+# The image ships Playwright's Chromium, not Google Chrome, so the MCP's default
+# chrome channel fails. Registered here because an add only reaches sessions
+# that start afterwards. Claude boxes register theirs in the playbook.
+register_playwright_mcp() {
+  local args="-y @playwright/mcp@latest --browser chromium --executable-path /opt/pw-browsers/chromium --headless --isolated"
+  if ! command -v claude >/dev/null || [ ! -x /opt/pw-browsers/chromium ]; then
+    log_warning "claude or /opt/pw-browsers/chromium missing; Playwright MCP not registered"
+    return
+  fi
+  if claude mcp get playwright 2>/dev/null | grep -qF "Args: ${args}"; then
+    return
+  fi
+  claude mcp remove --scope user playwright >/dev/null 2>&1 || true
+  # Word splitting of ${args} is intended: each flag is its own argument.
+  # shellcheck disable=SC2086
+  claude mcp add --scope user playwright -- npx ${args} >/dev/null \
+    || log_warning "Playwright MCP could not be registered"
+}
+if [ "${CLAUDE_ENVIRONMENT}" = "cloud" ]; then
+  register_playwright_mcp
+fi
+
 echo "[cloud-setup] Done. ${CLAUDE_TARGET_DIR} contents:"
 ls "${CLAUDE_TARGET_DIR}"
