@@ -66,8 +66,8 @@ A repo describes the system as it is now and why. How it got there lives in the 
 - You may not be the only session working this repo. Before force-pushing or resetting a branch, `git fetch` and check for commits you don't recognize — another session may have pushed there concurrently.
 
 # Browser Automation
-- the user is available to handle CAPTCHAs, logins, or take over navigation when needed
 - Avoid taking irreversible actions (form submissions, purchases, deletes) without explicit user confirmation
+- Which browsers exist, and in what order to use them, depends on the environment (below)
 
 # Skills
 To write a skill use `skill-create`; to judge or fix one use `skill-eval`. The evidence behind both (what makes a skill trigger and lift, from Anthropic, Microsoft SkillOpt, NVIDIA SkillEvaluator, SkillsBench, and Vercel) is `~/.claude/skills/skill-eval/RESEARCH.md`; the rubric is `~/.claude/skills/skill-eval/references/checklist.md`.

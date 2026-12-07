@@ -82,6 +82,15 @@
             "command": "~/.claude/hooks/block-dir-add.sh"
           }
         ]
+      },
+      {
+        "matcher": "mcp__claude-in-chrome__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/chrome-once.sh ask"
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -104,6 +113,15 @@
           {
             "type": "command",
             "command": "~/.claude/hooks/google-doc-pageless.sh 2>/dev/null || true"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__claude-in-chrome__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/chrome-once.sh mark 2>/dev/null || true"
           }
         ]
       }
