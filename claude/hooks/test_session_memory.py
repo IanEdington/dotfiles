@@ -22,10 +22,10 @@ def assistant(tokens):
     return {"type": "assistant", "message": {"usage": {"input_tokens": 10, "cache_read_input_tokens": tokens - 10}}}
 
 
-def doc_created():
+def doc_created(tool="mcp__Claude_Docs__batch"):
     return [
         {"type": "assistant", "message": {"content": [{
-            "type": "tool_use", "id": "tu1", "name": "mcp__Claude_Docs__batch",
+            "type": "tool_use", "id": "tu1", "name": tool,
             "input": {"container": {"create": {"name": "Session memory: hooks"}}},
         }]}},
         {"type": "user", "message": {"content": [{
@@ -71,6 +71,22 @@ def test_names_existing_doc(env):
 
 def test_compact_names_doc(env):
     assert DOC_ID in env([user("hi"), *doc_created()], event="SessionStart")
+
+
+def test_compact_names_doc_from_uuid_named_connector(env):
+    tool = "mcp__1a59c906-04da-521d-bda7-7f71b9f9e01c__create"
+    assert DOC_ID in env([user("hi"), *doc_created(tool)], event="SessionStart")
+
+
+def test_compact_ignores_title_mention_without_create(env):
+    read = [
+        {"type": "assistant", "message": {"content": [{
+            "type": "tool_use", "id": "r1", "name": "mcp__Claude_Docs__query",
+            "input": {"q": "Session memory: hooks"}}]}},
+        {"type": "user", "message": {"content": [{
+            "type": "tool_result", "tool_use_id": "r1", "content": "no results"}]}},
+    ]
+    assert "no session memory doc" in env([user("hi"), *read], event="SessionStart")
 
 
 def test_compact_without_doc(env):
