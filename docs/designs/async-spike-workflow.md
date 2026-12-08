@@ -117,7 +117,7 @@ The evidence for the template is mostly vendor practice: Claude Code's compactio
 
 `hooks/session-memory.py`:
 *   **On a prompt:** it reads usage from the transcript tail. At 250k tokens or more, it injects the instruction once. It re-arms when usage falls below 250k, which happens after compaction.
-*   **After compaction:** it scans the full transcript for the most recent Claude Docs tool call whose input contains `Session memory:`, and takes the doc ID from that call's `minted` result. It falls back to a `Write` of `session-memory.md`. Then it injects "read this doc first", or "no memory doc" when there is none. The transcript is the source because the compaction summary can drop the doc's link.
+*   **After compaction:** it scans the full transcript for the most recent tool call, from any connector name, whose input contains `Session memory:`, and takes the doc ID from that call's `minted` result. It falls back to a `Write` of `session-memory.md`. Then it injects "read this doc first", or "no memory doc" when there is none. The transcript is the source because the compaction summary can drop the doc's link.
 *   **In run sessions:** both events exit silently when the first prompt starts with one of run-guard's role prefixes.
 
 ### Open-items block

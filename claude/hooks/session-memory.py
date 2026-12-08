@@ -116,7 +116,10 @@ def memory_ref(lines: list[str]) -> str | None:
                 continue
             if part.get("type") == "tool_use":
                 tool_input = part.get("input") or {}
-                if "Claude_Docs" in part.get("name", "") and TITLE_PREFIX in json.dumps(tool_input):
+                # Match on the title, not the tool name: the docs connector can be
+                # registered under a UUID (mcp__<uuid>__create). Only a create call's
+                # result carries a `minted` id, so reads that mention the title don't match.
+                if TITLE_PREFIX in json.dumps(tool_input):
                     pending[part.get("id", "")] = "doc"
                 path = str(tool_input.get("file_path", ""))
                 if path.endswith("/" + SCRATCH_FILE):
