@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""UserPromptSubmit and SessionStart(compact) hook for the session memory doc.
+
+UserPromptSubmit: once context reaches THRESHOLD tokens, ask Claude to create
+or update the session memory doc. Re-arms when usage falls back below the
+threshold, which happens after compaction.
+
+SessionStart with matcher `compact`: tell Claude which memory doc to read
+before replying, or that there is none. The compaction summary may drop the
+doc's link, so the hook finds it in the full transcript instead.
+
+Both events exit silently in autonomous run sessions, so that a stalled run
+can be traced to the CLAUDE.md hold rather than to these hooks.
+"""
+
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+THRESHOLD = 250_000
+TITLE_PREFIX = "Session memory:"
+SCRATCH_FILE = "session-memory.md"
+
+# Copied from run-init/files/hooks/run-guard.mjs; that file is JavaScript and
+# lives in each run repo, so it cannot be imported here.
+ROLE_MARKS = (
+    "You are the manager for",
+    "You are the architect for",
+    "You are the factory for",
+    "You are the controller for",
+    "You are a worker in",
+    "You are the reviewer for",
+    "You are the auditor for",
+)
+
+TAIL_BYTES = 256 * 1024
+# The first prompt sits near the start; reading the whole transcript on every prompt is too slow.
+HEAD_BYTES = 256 * 1024
+MINTED = re.compile(r'minted\\*"\s*:\s*\\*"([0-9a-f-]{36})')
+
+
+def read_lines(path: Path) -> list[str]:
+    return path.read_text(encoding="utf-8", errors="replace").splitlines()
+
+
+def tail_lines(path: Path) -> list[str]:
+    with path.open("rb") as fh:
+        fh.seek(0, os.SEEK_END)
+        start = max(0, fh.tell() - TAIL_BYTES)
+        fh.seek(start)
+        lines = fh.read().decode("utf-8", errors="replace").splitlines()
+    return lines[1:] if start else lines
+
+
+def head_lines(path: Path) -> list[str]:
+    with path.open("rb") as fh:
+        chunk = fh.read(HEAD_BYTES)
+    lines = chunk.decode("utf-8", errors="replace").splitlines()
+    return lines[:-1] if len(chunk) == HEAD_BYTES else lines
+
+
+def records(lines: list[str]):
+    for line in lines:
+        try:
+            yield json.loads(line)
+        except json.JSONDecodeError:
+            continue
+
+
+def message_text(message: dict) -> str:
+    content = message.get("content", "")
+    if isinstance(content, str):
+        return content
+    return "".join(
+        part.get("text", "") for part in content if isinstance(part, dict) and part.get("type") == "text"
+    )
+
+
+def first_prompt(lines: list[str]) -> str:
+    for record in records(lines):
+        if record.get("type") == "user" and not record.get("isMeta"):
+            text = message_text(record.get("message", {})).strip()
+            if text:
+                return text
+    return ""
+
+
+def is_autonomous(lines: list[str]) -> bool:
+    return first_prompt(lines).startswith(ROLE_MARKS)
+
+
+def context_tokens(lines: list[str]) -> int | None:
+    for record in reversed(list(records(lines))):
+        usage = (record.get("message") or {}).get("usage") if isinstance(record.get("message"), dict) else None
+        if usage:
+            return (
+                usage.get("input_tokens", 0)
+                + usage.get("cache_read_input_tokens", 0)
+                + usage.get("cache_creation_input_tokens", 0)
+            )
+    return None
+
+
+def memory_ref(lines: list[str]) -> str | None:
+    """The most recent memory doc this session created: a Claude Doc id or a scratch file path."""
+    pending: dict[str, str] = {}
+    found = None
+    for record in records(lines):
+        content = (record.get("message") or {}).get("content")
+        if not isinstance(content, list):
+            continue
+        for part in content:
+            if not isinstance(part, dict):
+                continue
+            if part.get("type") == "tool_use":
+                tool_input = part.get("input") or {}
+                if "Claude_Docs" in part.get("name", "") and TITLE_PREFIX in json.dumps(tool_input):
+                    pending[part.get("id", "")] = "doc"
+                path = str(tool_input.get("file_path", ""))
+                if path.endswith("/" + SCRATCH_FILE):
+                    found = path
+            elif part.get("type") == "tool_result" and part.get("tool_use_id") in pending:
+                match = MINTED.search(json.dumps(part.get("content")))
+                if match:
+                    found = f"Claude Doc {match.group(1)}"
+    return found
+
+
+def state_path(session_id: str) -> Path:
+    return Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), f"claude-session-memory-{session_id}.json")
+
+
+def load_armed(path: Path) -> bool:
+    try:
+        return bool(json.loads(path.read_text()).get("armed", True))
+    except (OSError, ValueError, AttributeError):
+        return True
+
+
+def on_prompt(transcript: Path, state: Path) -> str | None:
+    tokens = context_tokens(tail_lines(transcript))
+    if tokens is None:
+        return None
+    if tokens < THRESHOLD:
+        state.write_text(json.dumps({"armed": True}))
+        return None
+    if not load_armed(state):
+        return None
+    state.write_text(json.dumps({"armed": False}))
+    ref = memory_ref(read_lines(transcript))
+    target = f"Update the session memory doc ({ref})" if ref else (
+        f"Create a session memory doc: a Claude Doc titled `{TITLE_PREFIX} <topic>`, "
+        f"or `<scratchpad>/{SCRATCH_FILE}` without Claude Docs"
+    )
+    return (
+        f"Context is at {tokens // 1000}k tokens. {target} before replying, using the "
+        "template in CLAUDE.md under Session memory. Record the goal and framing as well as "
+        "the decisions: they are what compaction loses. Do not mention this to the user."
+    )
+
+
+def on_compact(lines: list[str]) -> str:
+    ref = memory_ref(lines)
+    if ref:
+        return f"This session was compacted. Read the session memory doc ({ref}) before anything else."
+    return (
+        "This session was compacted and has no session memory doc. "
+        "If the summary does not cover the goal and framing, say so in the first line of your reply."
+    )
+
+
+def main() -> None:
+    payload = json.load(sys.stdin)
+    transcript = Path(payload.get("transcript_path", ""))
+    if not transcript.is_file():
+        return
+    if is_autonomous(head_lines(transcript)):
+        return
+
+    event = payload.get("hook_event_name", "")
+    if event == "SessionStart":
+        context = on_compact(read_lines(transcript))
+    else:
+        context = on_prompt(transcript, state_path(payload.get("session_id", "unknown")))
+    if context:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": context}}))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:  # a memory reminder must never block the prompt
+        print(f"session-memory: {exc}", file=sys.stderr)

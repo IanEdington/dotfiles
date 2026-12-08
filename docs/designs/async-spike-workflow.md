@@ -1,100 +1,133 @@
 # Async spike workflow for Claude Code sessions
 
 *   **Author:** Ian Edington
-*   **Status:** Draft
-*   **Date:** 2026-12-05
+*   **Status:** Implemented
+*   **Date:** 2026-12-08
 
 ## Overview
 
-Four Claude Code skills (`spike`, `tldr`, `spike-build`, `spike-draft`) and edits to the global `claude/CLAUDE.md` in `IanEdington/dotfiles` change how a session works with a user who thinks out loud asynchronously. In a spike, Claude investigates instead of asking, keeps its own working memory in a Claude Doc, ends every turn with what it is blocked on, and never treats an unanswered item as agreed. The user reviews on demand with `/tldr`, closes a review with `/done`, and leaves the spike with `/spike-build` or `/spike-draft`.
+Global rules in `claude/CLAUDE.md`, three skills (`spike`, `tldr`, `spike-draft`), a `/go` skill, and a hook change how Claude works with a user who thinks out loud asynchronously.
+
+In every session where Ian is the reader:
+*   Claude holds every action with side effects until `/go`.
+*   Claude raises questions where they come up and restates the open ones in an Open block.
+*   Claude decides clear two-way doors itself and lists them.
+*   Claude keeps a session memory doc that survives compaction.
+
+A spike adds two things on top: problem drilling and a Goldfish review. Its turns end with what Claude is blocked on. Ian reviews on demand with `/tldr`, closes a review with `/done`, and leaves the spike with `/go` or `/spike-draft`.
 
 ## The Problem
 
 Ian sends thoughts to a session as they come, often while working in other sessions. He skims replies and skips questions on purpose, because answering them breaks his train of thought. He does answer everything, but in pieces over several messages, sometimes hours apart.
 
-Sessions assume the opposite: that each reply is read in full and answered point by point. Three failures follow.
+Sessions assume the opposite: that each reply is read in full and answered point by point. Five failures follow.
 
-1.  **Silence read as consent.** An item Ian has not answered yet gets treated as agreed. In the session that produced this design, a partial reply to a report was taken as a finished review.
-2.  **Asking instead of investigating.** Sessions stop to ask where to look, or ask permission for read-only checks they could run (a production query, a Slack search, checking upstream before patching). Seen in 7 of 37 status requests (15 cloud sessions and 22 local CLI transcripts in which Ian asked for status, each confirmed by reading the request and the reply).
-3.  **Reports Ian can't answer in one pass.** Reports run past 40 lines (7/37), present to-dos as decisions (7/37), re-list stale items (6/37), rest on assumptions Ian has to correct (8/37), and treat Claude's working notes as a report for Ian (this session).
-
-The fix is a mode Ian enters on purpose (not every session works this way), a report shaped by what he can answer by letter, and explicit commands for the points where silence would otherwise be read as a decision.
+1.  **Jumping ahead.** Claude writes code or acts before Ian is ready, including on a message he has only partly sent.
+2.  **Silence read as consent.** An item Ian has not answered yet gets treated as agreed. In the session that produced the spike skills, a partial reply to a report was taken as a finished review.
+3.  **Asking instead of investigating.** Sessions stop to ask where to look, or ask permission for read-only checks they could run. Seen in 7 of 37 status requests (15 cloud sessions and 22 local CLI transcripts in which Ian asked for status, each confirmed by reading the request and the reply).
+4.  **Reports Ian can't answer in one pass.** Reports run past 40 lines (7/37), present to-dos as decisions (7/37), re-list stale items (6/37), and rest on assumptions Ian has to correct (8/37).
+5.  **Context lost at compaction.** A session needs Ian to rebuild its context after compaction. In the session that produced `/go`, compaction lost the framing that a spike includes brainstorm's work.
 
 ## Goals
 
-*   No item closes without Ian's answer or a logged Claude decision. A partial reply means the review is still open.
-*   Before asking, Claude checks what it can reach without side effects, stopping when a source settles the item. It reports a risk or guess unchecked only with the reason it cannot be checked.
-*   Every spike turn ends with a standing list of what Claude is blocked on: decisions Ian owes, ambiguities, investigations Claude cannot run and why, and work in flight.
-*   Every decision is surfaced, with its owner set by a fixed rule: Claude decides clear, cheap-to-reverse choices and logs them; clear one-way choices get a recommendation for Ian to confirm; close options go to Ian unranked.
-*   `/tldr` produces a report Ian can answer item by item, by letter, across several messages.
-*   Claude's working memory survives compaction and lives outside the repo, in a Claude Doc Ian never has to read.
-*   A spike ends only through `/spike-build` (implementation) or `/spike-draft` (EGM design doc).
+*   **No jumping ahead.** No held action until Ian runs `/go`, even when his message reads as a task.
+*   **Silence is not agreement.** No item closes without Ian's answer or a logged Claude decision. A partial reply means the review is still open.
+*   **No lost questions.** Questions are raised where their topic comes up. A long reply ends with an Open block that restates every open one.
+*   **Ian's attention goes to his decisions.** Every decision is surfaced, with its owner set by a fixed rule. Claude's own decisions are listed under "Decided (two-way)".
+*   **Investigate before asking.** Before asking, Claude checks what it can reach without side effects. It reports a risk unchecked only with the reason.
+*   **Compaction does not cost context.** A session that has a memory doc carries on with its goals, framing, and decisions intact.
+*   **Autonomous sessions are unaffected.** Run roles, scheduled tasks, and sessions started by another session behave as before.
 
 ## Non-Goals
 
-*   **Enforcement by hook.** A Stop hook that rejects a turn without the open-items block is deferred until a spike turn ends without the block twice in real use; it would be noisy outside spikes.
-*   **`skill-eval` measurement.** Ian evaluates through real use and feedback.
-*   **Changing EGM.** `spike-draft` adapts to EGM 0.2.0 as installed.
-*   **Making every session a spike.** The default session keeps its normal behaviour apart from the global CLAUDE.md rules.
-
-## Acceptance Criteria
-
-Criteria 1 to 3 are checkable by reading the skill files and CLAUDE.md; criterion 4 by review of this document:
-
-1.  `tldr` lists every item Claude is blocked on and every unanswered item, and no rule lets an item drop without Ian's answer or a logged Claude decision.
-2.  Every decision in Who decides and Alternatives Considered is applied to a skill or CLAUDE.md line, or listed as left out.
-3.  Every skill rule traces to a failure in The Problem or an Ian decision.
-4.  A fresh reviewer can explain the workflow from this document alone.
+*   **A memory doc in every session.** Only `/spike` and the 250k-token hook create one.
+*   **A classifier that exempts autonomous sessions from the hold.** Added only if run sessions are observed stalling (see Verification).
+*   **PreCompact or PostToolUse triggers.** Both observed compactions were manual, so a long autonomous turn passing 250k without a prompt is unproven.
+*   **Removing the rules the spike skills duplicate from CLAUDE.md.** Deferred.
+*   **Enforcement by a Stop hook** of the Open block.
 
 ## Technical Plan
 
-The design is four skills under `claude/skills/` and edits to the global `claude/CLAUDE.md`. Cloud sessions load both from `main` through `cloud-setup.sh`; local sessions load them from the dotfiles checkout.
+`claude/install` symlinks `~/.claude` to `claude/` for local sessions, and `claude/cloud-setup.sh` copies `claude/` into `~/.claude` for cloud sessions, so both load the same rules, skills, and hooks.
 
 ```mermaid
 flowchart LR
     S["/spike"] --> L{"each Ian message"}
     L --> I["record in memory doc,\ninvestigate, update doc"]
-    I --> O["reply: change log +\nopen-items block"]
+    I --> O["reply: change log,\nDecided (two-way),\nOpen block"]
     O --> L
     L -->|"/tldr"| T["tldr report,\nanswered by letter"]
-    T -->|"/done"| D["post-review review:\nskipped, still blocked,\nmisunderstandings"]
+    T -->|"/done"| D["post-review review"]
     D --> L
-    L -->|"/spike-build"| B["plan, build, PR"]
-    L -->|"/spike-draft"| E["brief in scratchpad,\negm-draft"]
+    L -->|"/go"| B["readiness check,\nplan, build, PR"]
+    L -->|"/spike-draft"| E["brief, egm-draft"]
 ```
 
 ### Components
 
-| Component | Trigger | Responsibility | Done when |
-|---|---|---|---|
-| `spike` | `/spike`, "dump", "just collect for now" | Investigation mode: seven turn rules, memory doc, open-items block, `/done`, sealed proposals | Every turn ends with the block; no item closed without Ian or a logged decision |
-| `tldr` | `/tldr`, "where are we", "I've lost track" | Third-person report: verdict, acceptance criteria, decisions owed, decided by session, assumptions, least confident, pre-mortem, what you might be missing | Every open item appears once; nothing Ian closed is re-listed |
-| `spike-build` | `/spike-build` | Readiness check, plan from the memory doc, build, PR body from the doc | Acceptance criteria verified against the build |
-| `spike-draft` | `/spike-draft` | Readiness check, brief in the scratchpad, locate EGM, run egm-draft in-thread | egm-draft running on the brief |
-| `CLAUDE.md` | Every session | Global rules that hold outside spikes: don't assume Ian read everything, check risks before reporting, several fixes per error | Rules apply in non-spike sessions |
+| Component | Trigger | Responsibility |
+|---|---|---|
+| `CLAUDE.md`, Working with me | Every session | Investigate before asking, who decides, hold until `/go`, questions where they come up, Decided (two-way), and the Open block |
+| `CLAUDE.md`, Session memory | Every session | When the memory doc exists, its title, fallback, and template, and reading it after compaction |
+| `go` | `/go` | Readiness check, end the spike if one is running, plan, build, PR, and verify. The hold comes back when the work is reported done |
+| `spike` | `/spike`, "dump", "just collect for now" | Investigation mode: turn rules, problem drilling, the Goldfish review, `/done`, sealed proposals, and the open-items block |
+| `tldr` | `/tldr`, "where are we" | Report Ian answers by letter |
+| `spike-draft` | `/spike-draft` | Readiness check, brief, and egm-draft |
+| `hooks/session-memory.py` | UserPromptSubmit; SessionStart `compact` | At 250k tokens, ask once for the memory doc. After compaction, name the doc to read |
+
+### Hold and `/go`
+
+Before `/go`, Claude does only what has no side effects: reads, searches, read-only commands and tests, the scratchpad, the memory doc, and read-only subagents. Repo and config edits, commits, pushes, PRs, issues, and messages wait. A slash command is the signal because an imperative inside a discussion is ambiguous, and Ian sends messages in pieces.
+
+`/go` runs only when every item is decided in or out:
+*   Items come from the memory doc's open-items checklist, or the latest Open block when there is no doc.
+*   An item is closed when Ian answered it, or Claude logged it as a two-way decision. It is out when Ian says so.
+*   Unconfirmed acceptance criteria count as open.
+*   If anything is open, `/go` lists the open items and stops.
+
+The hold comes back when the work is reported done. Review comments on that PR stay in scope.
 
 ### Who decides
 
-Every decision is surfaced; the rule sets only its owner.
-
 | | One clear option | Close options |
 |---|---|---|
-| Two-way door | Claude decides and logs it; `/tldr` lists it under "Decided by this session" | Ian weighs, unranked |
+| Two-way door | Claude decides and lists it under "Decided (two-way)" | Ian weighs, unranked |
 | One-way door (schema, public interface, deletion, anything sent, money) | Ian confirms Claude's recommendation | Ian weighs, unranked |
 
 Unranked close options follow EGM's reasoning ([google/elephant-goldfish-model#157](https://github.com/google/elephant-goldfish-model/pull/157)): the owner carries the decision's consequences, so Claude does not tilt it. When Claude is unsure whether a door is one-way, it treats it as one-way.
 
-### Working memory
+### Session memory
 
-A Claude Doc created on `/spike`, with sections Goal and acceptance criteria, Decisions, Open items, Findings, Alternatives weighed, and Failures observed. Claude reads it after compaction and before `/tldr`, `/spike-build`, and `/spike-draft`. It is never sent to Ian. Not a repo file: `dotfiles` is public and repos hold final state only.
+A Claude Doc titled `Session memory: <topic>`, never sent to Ian. It is created in two ways:
+*   `/spike` starts a new one, linking the previous one.
+*   The hook asks for one at 250k tokens, if none exists.
+
+`/go` writes the goal and framing to it only if it exists, because `/go` also runs in simple sessions that need no doc. Without Claude Docs, the doc is `<scratchpad>/session-memory.md`, flagged in every Open block.
+
+The template has a date on every fact that can go stale:
+1.  Goal and intent, with Ian's key asks quoted word for word
+2.  Current state
+3.  Decisions, with who and why
+4.  Tried and failed, with the error
+5.  Files and artifacts touched
+6.  Open items, as a checklist
+7.  Next step
+
+The evidence for the template is mostly vendor practice: Claude Code's compaction summary, Anthropic's progress files, and Factory's probes. The one controlled result is narrow: telling a summary to keep dates raised date preservation from 3.05% to 62.39%. Quoting Ian's asks word for word targets the failure seen here: a paraphrased summary dropped his framing.
+
+`hooks/session-memory.py`:
+*   **On a prompt:** it reads usage from the transcript tail. At 250k tokens or more, it injects the instruction once. It re-arms when usage falls below 250k, which happens after compaction.
+*   **After compaction:** it scans the full transcript for the most recent Claude Docs tool call whose input contains `Session memory:`, and takes the doc ID from that call's `minted` result. It falls back to a `Write` of `session-memory.md`. Then it injects "read this doc first", or "no memory doc" when there is none. The transcript is the source because the compaction summary can drop the doc's link.
+*   **In run sessions:** both events exit silently when the first prompt starts with one of run-guard's role prefixes.
 
 ### Open-items block
 
-Ends every spike turn, with empty lines omitted:
+In a spike it ends every turn. Elsewhere it ends a reply over about 15 lines, or one where the open items changed. Empty lines are omitted:
 
 ```markdown
 **Open**
-- Needs you: <decisions Ian owes: clear one-way doors, and close options of either kind>
+- Needs you: <decisions Ian owes>
+- Problem: <unresolved problem-drilling items, with Claude's draft answer>
 - Ambiguous: <items with the readings considered>
 - Blocked: <what Claude cannot investigate, and why>
 - Running: <background work>
@@ -102,69 +135,36 @@ Ends every spike turn, with empty lines omitted:
 
 ### Sealed proposals
 
-For a contentious one-way door: a fresh subagent, given only the memory doc, writes Claude's proposal to a scratch file, and Claude posts its `sha256sum`. Ian writes his own without seeing Claude's. The comparison yields agreements (settled), differences (close-option decisions for `/tldr`), and blind spots. The hash proves Claude's proposal was fixed before Ian's arrived, which counters anchoring in both directions.
+For a contentious one-way door: a fresh subagent, given only the memory doc, writes Claude's proposal to a scratch file, and Claude posts its `sha256sum`. Ian writes his own without seeing Claude's. The comparison yields agreements, differences (close-option decisions), and blind spots. The hash proves Claude's proposal was fixed before Ian's arrived.
 
 ### Labels
 
-Labels follow the global CLAUDE.md sequence, wrapping at the end, but skip any label still on an open item. A carried item is restated in full, because a reused label led Claude to act on the wrong item.
-
-### Exits
-
-Only `/spike-build` and `/spike-draft` end a spike. `spike-draft` reads `installPath` for `egm@egm` from `~/.claude/plugins/installed_plugins.json` and follows `docs/claude.md` and `skills/egm-draft/SKILL.md` directly, because EGM's skills refuse the Skill tool. If either file is missing, it stops and gives Ian EGM's install commands. EGM's rules, including one question per gate, govern from that point.
+Labels follow the CLAUDE.md sequence, wrapping at the end, but skip any label still on an open item. A carried item is restated in full, because a reused label led Claude to act on the wrong item.
 
 ## Alternatives Considered
 
 | Alternative | Rejected by | Reason |
 |---|---|---|
-| `/plan` as the mode name | Claude | Collides with Claude Code's built-in `/plan`, which is read-only and ends in an approval prompt |
-| `/dump` as the mode name | Ian | `/spike` names Claude's half of the work, investigation |
-| Built-in plan mode for investigation | Claude | Read-only blocks writing the memory doc; its approval prompt is the one-shot pattern this design replaces |
+| `/plan` as the mode name | Claude | Collides with Claude Code's built-in `/plan` |
+| Built-in plan mode for investigation | Claude | Read-only blocks writing the memory doc |
 | Memory file in the repo or a PR | Ian | Repos hold final state only, and `dotfiles` is public |
-| Memory doc as a report for Ian | Ian | It is Claude's notes; Ian reviews only what needs him, in chat |
-| Always recommend, or recommend by door type | Ian | A recommendation on close options anchors the owner; recommend only when one option is clearly ahead |
-| Adapting `egm-brainstorm` as the spike | Ian | Too different: it interviews synchronously, one question per turn, and drives toward a brief rather than investigating while Ian dumps |
-| EGM's one question per turn during the spike | Claude | A harness workaround ([google/elephant-goldfish-model#477](https://github.com/google/elephant-goldfish-model/issues/477)) built for a synchronous interviewer; Ian answers asynchronously |
-| Claude proposes the first design (Rensin) | Ian | Anchors Ian on Claude's framing; replaced by sealed proposals |
+| A hook-owned file as the primary memory | Ian | The Claude Doc stays the memory; the hook only finds it |
+| A memory doc in every session | Ian | Too costly for short sessions |
+| `/go` always creates a memory doc | Ian | `/go` runs in simple sessions that need no doc |
+| Imperatives such as "apply" count as `/go` | Ian | Ambiguous inside a discussion; a command is not |
+| `/go` builds decided items and skips open ones | Ian | Every item is decided in or out before building |
+| The hold comes back on a new topic | Ian | Claude can't see topic boundaries |
+| The hold comes back when Ian replies to "done" without objecting | Ian | Counts silence as agreement |
+| A classifier that exempts run sessions from the hold | Ian | Deferred until a run session is seen stalling |
+| Questions only at the end of a message | Ian | Ian answers topics as he reads |
+| Recommending on close options | Ian | Anchors the owner |
+| Adapting `egm-brainstorm` as the spike | Ian | It interviews synchronously, one question per turn |
+| Claude proposes the first design | Ian | Anchors Ian; replaced by sealed proposals |
 | One exit command that picks build or draft | Ian | Ian chooses the exit explicitly |
-| "go" as the exit word | Ian | Too vague to mark a mode change |
-| Removing Background, Requested Feedback, and Output from CLAUDE.md | Ian | claude.ai preferences do not reach local sessions |
-| `skill-eval` before merging | Ian | Not useful in his experience; real use is the measure |
-| Stop hook enforcing the open-items block | Claude | Deferred: noisy outside spikes, and the skills alone are untested |
 
-## Detailed Implementation
+## Verification
 
-`claude/install` symlinks `~/.claude` to `claude/` for local sessions, and `claude/cloud-setup.sh` copies `claude/` into `~/.claude` for cloud sessions, so new skill directories load in both.
-
-| File | Change | Why |
-|---|---|---|
-| `claude/skills/spike/SKILL.md` (new) | Description triggers on `/spike`, "dump", "just collect for now", and `/done`. Body: seven turn rules (no external actions or code; silence is not consent, and `/done` ends a review pass without closing items; investigate before asking, including every named risk; who-decides table; every problem gets a fix; no prompting questions; labels never collide), the six-step workflow, sealed proposals, and the open-items block format | Carries every spike-only rule, so normal sessions are unaffected |
-| `claude/skills/tldr/SKILL.md` (new) | Description triggers on `/tldr` and "where are we" phrasings. Body: refresh, inventory, drop, write, check steps; the report shape; done-when | Usable inside or outside a spike, so it is its own skill |
-| `claude/skills/spike-build/SKILL.md` (new) | Readiness check against the memory doc, plan, build, PR body from the doc, verify acceptance criteria | Explicit exit into implementation |
-| `claude/skills/spike-draft/SKILL.md` (new) | Readiness check, brief to `<scratchpad>/concepts_brief.md` in EGM's format, locate EGM via `installed_plugins.json`, follow egm-draft in-thread | Explicit exit into a design doc; EGM's skills refuse the Skill tool |
-| `claude/CLAUDE.md` (edit) | Replace "Include only details that change what I'd do next" with "Don't assume I've read everything you wrote"; check risks and guesses before reporting them; errors give several fixes when several exist, with a recommendation; remove "One topic per reply"; scope the Claude Docs line to feedback docs and exclude Claude's working memory; Cursor AI becomes Claude Code; after creating a PR, subscribe to activity only when asked | Rules that must hold in every session, not just spikes |
-| `git/ignore` (edit) | Add `concepts_brief.md` and `design_draft.md` | EGM writes its drafting scratch at the repo root; it must never be committed |
-| `claude/cloud-setup.sh` (edit) | Copy `git/ignore` to `~/.config/git/ignore` and set `core.excludesfile` | Only `git/install` installs the global ignore, and cloud sessions do not run it |
-
-### Memory doc storage
-
-The memory doc is a Claude Doc titled `Spike: <topic>`. Claude Docs are artifacts, so a later session finds it with the artifacts `list_artifacts` tool, querying `Spike:` by title; Ian does not need to keep the link.
-
-When the Claude Docs connector is unavailable, Claude uses the first available of:
-
-1.  A private artifact with the same title and sections, published with the artifacts tools; findable the same way.
-2.  `<scratchpad>/spike-memory.md`, with "Blocked: memory doc is in the scratchpad and is lost when the container is reclaimed" in every open-items block until the spike ends.
-
-Order: durability, then privacy. Several `Spike:` matches go under Ambiguous; Claude picks none.
-
-### Verification
-
-Each acceptance criterion is checked as follows:
-
-1.  `tldr` steps 3 and 5 and `spike` rule 2 contain no step or rule that drops an item without Ian's answer or a logged decision.
-2.  Each Who decides rule appears in a skill or CLAUDE.md line; each rejected alternative in Alternatives Considered has no implementation in the skills.
-3.  Each rule in the four skills maps to a failure in The Problem or an Ian decision.
-4.  `/egm:egm-review` on this document; the comprehension reviewer's summary matches the workflow diagram.
-
-## Open Questions
-
-*   **Does silence-as-consent happen outside this session?** Transcript review found no instance, but coverage was limited (messages truncated to 300 characters; about 60% of cloud sessions unreadable). If real use shows none, `spike` rule 2 may be stricter than needed.
+1.  `python3 -m pytest claude/hooks` covers the threshold (below, at, repeated, re-armed), the doc lookup (Claude Doc, scratch file, none), run sessions, and a missing transcript.
+2.  After a manual `/compact` in a session with a memory doc, the first reply cites the doc.
+3.  After merge, one controller session and one worker session run. If either waits for `/go`, the hold gets a classifier or is reverted.
+4.  Given a plain-task first message, Claude replies with a plan and makes no edits until `/go`.

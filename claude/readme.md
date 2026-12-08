@@ -107,6 +107,14 @@ by Claude Code and not safe to edit directly. Go through `claude mcp add` /
   output channels were tested in a cloud session and rejected: `exit 2` is
   unmissable but erases the prompt it interrupts, and `terminalSequence` is
   discarded entirely, escape codes and plain text alike.
+- `hooks/session-memory.py` runs on `UserPromptSubmit` and on `SessionStart`
+  with matcher `compact`. At 250k tokens it asks Claude once to create or
+  update the session memory doc (see CLAUDE.md, Session memory), and re-arms
+  when usage drops below 250k after compaction. After compaction it names the
+  doc to read first, found in the full transcript because the compaction
+  summary can drop the link. It exits silently in run sessions (first prompt
+  matching run-guard's role prefixes), so a stalled run points at the CLAUDE.md
+  hold rather than this hook. Tests: `python3 -m pytest claude/hooks`.
 - Cloud commits are signed with an Anthropic SSH key not registered to this
   account, so they show as **Unverified** on GitHub. Dropping the
   `SessionStart` hook trades the identity back for a verified badge.
