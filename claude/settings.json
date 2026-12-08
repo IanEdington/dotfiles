@@ -58,6 +58,15 @@
             "command": "if [ \"$(git config --global user.email)\" = noreply@anthropic.com ]; then git config --global include.path \"$HOME/.claude/git-identity.config\"; fi"
           }
         ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/session-memory.py"
+          }
+        ]
       }
     ],
     "PreToolUse": [
@@ -154,6 +163,10 @@
           {
             "type": "command",
             "command": "~/.claude/hooks/context-usage-warning.py"
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/session-memory.py"
           }
         ]
       }

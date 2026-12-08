@@ -1,0 +1,96 @@
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+HOOK = Path(__file__).with_name("session-memory.py")
+spec = importlib.util.spec_from_file_location("session_memory", HOOK)
+session_memory = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(session_memory)
+
+DOC_ID = "78c9b05f-53b9-4422-a3e3-13c9cd79fd85"
+
+
+def user(text):
+    return {"type": "user", "message": {"role": "user", "content": text}}
+
+
+def assistant(tokens):
+    return {"type": "assistant", "message": {"usage": {"input_tokens": 10, "cache_read_input_tokens": tokens - 10}}}
+
+
+def doc_created():
+    return [
+        {"type": "assistant", "message": {"content": [{
+            "type": "tool_use", "id": "tu1", "name": "mcp__Claude_Docs__batch",
+            "input": {"container": {"create": {"name": "Session memory: hooks"}}},
+        }]}},
+        {"type": "user", "message": {"content": [{
+            "type": "tool_result", "tool_use_id": "tu1",
+            "content": [{"type": "text", "text": json.dumps({"created": {"minted": DOC_ID}})}],
+        }]}},
+    ]
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    transcript = tmp_path / "t.jsonl"
+
+    def run(records, event="UserPromptSubmit"):
+        transcript.write_text("\n".join(json.dumps(r) for r in records) + "\n")
+        payload = {"transcript_path": str(transcript), "hook_event_name": event, "session_id": "s1"}
+        out = subprocess.run([sys.executable, str(HOOK)], input=json.dumps(payload),
+                             capture_output=True, text=True, env={"XDG_RUNTIME_DIR": str(tmp_path)})
+        return json.loads(out.stdout)["hookSpecificOutput"]["additionalContext"] if out.stdout else None
+
+    return run
+
+
+def test_silent_below_threshold(env):
+    assert env([user("hi"), assistant(249_000)]) is None
+
+
+def test_fires_once_at_threshold(env):
+    assert "Create a session memory doc" in env([user("hi"), assistant(251_000)])
+    assert env([user("hi"), assistant(252_000)]) is None
+
+
+def test_rearms_after_compaction(env):
+    env([user("hi"), assistant(251_000)])
+    assert env([user("hi"), assistant(105_000)]) is None
+    assert env([user("hi"), assistant(251_000)]) is not None
+
+
+def test_names_existing_doc(env):
+    assert DOC_ID in env([user("hi"), *doc_created(), assistant(251_000)])
+
+
+def test_compact_names_doc(env):
+    assert DOC_ID in env([user("hi"), *doc_created()], event="SessionStart")
+
+
+def test_compact_without_doc(env):
+    assert "no session memory doc" in env([user("hi")], event="SessionStart")
+
+
+def test_scratch_file_fallback(env):
+    write = {"type": "assistant", "message": {"content": [{
+        "type": "tool_use", "id": "w1", "name": "Write",
+        "input": {"file_path": "/tmp/s/scratchpad/session-memory.md", "content": "x"}}]}}
+    assert "/tmp/s/scratchpad/session-memory.md" in env([user("hi"), write], event="SessionStart")
+
+
+@pytest.mark.parametrize("prompt", ["You are a worker in run 7", "You are the controller for run 7"])
+def test_silent_in_run_sessions(env, prompt):
+    assert env([user(prompt), assistant(251_000)]) is None
+    assert env([user(prompt)], event="SessionStart") is None
+
+
+def test_missing_transcript(tmp_path):
+    payload = {"transcript_path": str(tmp_path / "none.jsonl"), "hook_event_name": "UserPromptSubmit"}
+    out = subprocess.run([sys.executable, str(HOOK)], input=json.dumps(payload), capture_output=True, text=True)
+    assert out.stdout == "" and out.returncode == 0
