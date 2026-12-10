@@ -13,9 +13,16 @@ Until `/go`, the session holds every action with side effects (CLAUDE.md, "Hold 
 4. **Record**, only if a memory doc exists: write the goal and framing to it.
 5. **Plan.** State in one short message what will change (files, repos, external actions) and which acceptance criteria each change serves. Proceed without waiting unless a change is a one-way door the user has not confirmed.
 6. **Build.** Apply every decision to every file it affects.
-7. **PR body**: the goal, the decisions with who made them and why, the alternatives weighed, and what was left out.
-8. **Verify against the acceptance criteria**, and report each as met, not met, or not testable yet.
+7. **Review.** When no human reviews before deploy, when the session wrote its own tests or fakes, or when the change touches PII, money, or deletion, spawn an Opus review subagent on the diff. Tests written in the session share its assumptions, so only a reader without the session's reasoning catches what both got wrong. Give it:
+    - the changed files;
+    - the source of any library the code depends on, so it checks behaviour instead of recalling it;
+    - a focus list of the paths most likely to be wrong.
+
+    Leave out the session's reasoning for why the code is right. Ask for real defects only, each with file:line, a concrete failure scenario, and a one-line fix, plus what it checked and found fine. Fix the findings, re-run the tests, and list any finding left unfixed, with the reason, in the PR body.
+
+8. **PR body**: the goal, the decisions with who made them and why, the alternatives weighed, and what was left out.
+9. **Verify against the acceptance criteria**, and report each as met, not met, or not testable yet.
 
 The hold comes back when the work is reported done. Review comments on that PR stay in scope; anything else needs a new `/go`.
 
-Done when: every decision is applied or listed as left out, each acceptance criterion has a verdict, and the done report says the hold is back.
+Done when: every decision is applied or listed as left out, the review ran or none of its conditions held, each acceptance criterion has a verdict, and the done report says the hold is back.
