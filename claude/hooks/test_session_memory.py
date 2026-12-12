@@ -110,3 +110,43 @@ def test_missing_transcript(tmp_path):
     payload = {"transcript_path": str(tmp_path / "none.jsonl"), "hook_event_name": "UserPromptSubmit"}
     out = subprocess.run([sys.executable, str(HOOK)], input=json.dumps(payload), capture_output=True, text=True)
     assert out.stdout == "" and out.returncode == 0
+
+
+def env_full(tmp_path, records):
+    transcript = tmp_path / "t.jsonl"
+    transcript.write_text("\n".join(json.dumps(r) for r in records) + "\n")
+    payload = {"transcript_path": str(transcript), "hook_event_name": "UserPromptSubmit", "session_id": "s1"}
+    out = subprocess.run([sys.executable, str(HOOK)], input=json.dumps(payload),
+                         capture_output=True, text=True, env={"XDG_RUNTIME_DIR": str(tmp_path)})
+    return json.loads(out.stdout) if out.stdout else None
+
+
+def test_compact_prep_then_nudge_every_prompt(tmp_path):
+    first = env_full(tmp_path, [user("hi"), assistant(401_000)])
+    assert "prepare for compaction" in first["hookSpecificOutput"]["additionalContext"]
+    assert "/compact" in first["systemMessage"]
+    second = env_full(tmp_path, [user("hi"), assistant(402_000)])
+    context = second["hookSpecificOutput"]["additionalContext"]
+    assert "prepare for compaction" not in context and "Run `/compact` now" in context
+    assert "/compact" in second["systemMessage"]
+
+
+def test_compact_prep_suppresses_250k_prompt(env):
+    assert "prepare for compaction" in env([user("hi"), assistant(401_000)])
+    assert env([user("hi"), assistant(300_000)]) is None
+
+
+def test_compact_prep_rearms_after_compaction(env):
+    env([user("hi"), assistant(401_000)])
+    env([user("hi"), assistant(100_000)])
+    assert "prepare for compaction" in env([user("hi"), assistant(401_000)])
+
+
+def test_compact_prep_rearms_when_summary_lands_above_250k(env):
+    env([user("hi"), assistant(401_000)])
+    env([user("hi"), assistant(300_000)])
+    assert "prepare for compaction" in env([user("hi"), assistant(401_000)])
+
+
+def test_compact_prep_silent_in_run_sessions(env):
+    assert env([user("You are a worker in run 7"), assistant(401_000)]) is None

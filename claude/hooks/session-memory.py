@@ -5,6 +5,11 @@ UserPromptSubmit: once context reaches THRESHOLD tokens, ask Claude to create
 or update the session memory doc. Re-arms when usage falls back below the
 threshold, which happens after compaction.
 
+From COMPACT_THRESHOLD on, every prompt asks Claude to end its reply by telling
+the user to run /compact (a hook cannot run it). The first prompt past it also
+asks for the full pre-compaction prep: memory doc, workspace state, lessons, and
+a handoff note. That prep re-arms when usage falls back below COMPACT_THRESHOLD.
+
 SessionStart with matcher `compact`: tell Claude which memory doc to read
 before replying, or that there is none. The compaction summary may drop the
 doc's link, so the hook finds it in the full transcript instead.
@@ -20,6 +25,7 @@ import sys
 from pathlib import Path
 
 THRESHOLD = 250_000
+COMPACT_THRESHOLD = 400_000
 TITLE_PREFIX = "Session memory:"
 SCRATCH_FILE = "session-memory.md"
 
@@ -135,33 +141,63 @@ def state_path(session_id: str) -> Path:
     return Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), f"claude-session-memory-{session_id}.json")
 
 
-def load_armed(path: Path) -> bool:
+def load_state(path: Path) -> dict:
     try:
-        return bool(json.loads(path.read_text()).get("armed", True))
-    except (OSError, ValueError, AttributeError):
-        return True
+        state = json.loads(path.read_text())
+        return state if isinstance(state, dict) else {}
+    except (OSError, ValueError):
+        return {}
 
 
-def on_prompt(transcript: Path, state: Path) -> str | None:
-    tokens = context_tokens(tail_lines(transcript))
-    if tokens is None:
-        return None
-    if tokens < THRESHOLD:
-        state.write_text(json.dumps({"armed": True}))
-        return None
-    if not load_armed(state):
-        return None
-    state.write_text(json.dumps({"armed": False}))
+def memory_target(transcript: Path) -> str:
     ref = memory_ref(read_lines(transcript))
-    target = f"Update the session memory doc ({ref})" if ref else (
+    return f"Update the session memory doc ({ref})" if ref else (
         f"Create a session memory doc: a Claude Doc titled `{TITLE_PREFIX} <topic>`, "
         f"or `<scratchpad>/{SCRATCH_FILE}` without Claude Docs"
     )
+
+
+def compact_note(tokens: int, transcript: Path, prepped: bool) -> str:
+    nudge = f'end the reply with its own final line: "Context is at {tokens // 1000}k tokens. Run `/compact` now."'
+    if prepped:
+        return (
+            f"Context is at {tokens // 1000}k tokens and compaction is due. Answer the prompt, "
+            "keep the session memory doc current with anything this turn changes, then " + nudge
+        )
     return (
-        f"Context is at {tokens // 1000}k tokens. {target} before replying, using the "
+        f"Context is at {tokens // 1000}k tokens and compaction is due. Answer the prompt, then prepare "
+        f"for compaction in this same turn: (1) {memory_target(transcript)} using the template in "
+        "CLAUDE.md under Session memory; record goal, framing, decisions, open items, and next step, "
+        "since compaction loses them. (2) Check workspace state as in end-session Step 1: list uncommitted "
+        "or unpushed work; commit and push only if the user already gave /go. (3) Propose lessons worth "
+        "persisting as in end-session Step 4, without writing them. (4) Close with a pre-compaction note "
+        "to the user: open items, anything left unsaved, and where the memory doc is. Then " + nudge
+    )
+
+
+def on_prompt(transcript: Path, state_file: Path) -> tuple[str, str] | None:
+    """Returns (context for Claude, systemMessage or empty)."""
+    tokens = context_tokens(tail_lines(transcript))
+    if tokens is None:
+        return None
+    state = load_state(state_file)
+    if tokens >= COMPACT_THRESHOLD:
+        prepped = state.get("prepped", False)
+        state_file.write_text(json.dumps({"armed": False, "prepped": True}))
+        headline = f"Context at {tokens // 1000}k tokens: run /compact."
+        return compact_note(tokens, transcript, prepped), headline
+    if tokens < THRESHOLD:
+        state_file.write_text(json.dumps({"armed": True, "prepped": False}))
+        return None
+    armed = state.get("armed", True)
+    state_file.write_text(json.dumps({"armed": False, "prepped": False}))
+    if not armed:
+        return None
+    return (
+        f"Context is at {tokens // 1000}k tokens. {memory_target(transcript)} before replying, using the "
         "template in CLAUDE.md under Session memory. Record the goal and framing as well as "
         "the decisions: they are what compaction loses. Do not mention this to the user."
-    )
+    ), ""
 
 
 def on_compact(lines: list[str]) -> str:
@@ -184,11 +220,16 @@ def main() -> None:
 
     event = payload.get("hook_event_name", "")
     if event == "SessionStart":
-        context = on_compact(read_lines(transcript))
+        result = (on_compact(read_lines(transcript)), "")
     else:
-        context = on_prompt(transcript, state_path(payload.get("session_id", "unknown")))
-    if context:
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": context}}))
+        result = on_prompt(transcript, state_path(payload.get("session_id", "unknown")))
+    if not result:
+        return
+    context, system_message = result
+    output: dict = {"hookSpecificOutput": {"hookEventName": event, "additionalContext": context}}
+    if system_message:
+        output["systemMessage"] = system_message
+    print(json.dumps(output))
 
 
 if __name__ == "__main__":
