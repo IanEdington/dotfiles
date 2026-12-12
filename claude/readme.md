@@ -19,15 +19,16 @@ delivery mechanisms:
 ## Cloud environment setup script
 Claude dotfiles bootstrap, always tracking main. Bump
 `REBUILD_ENVIRONMENT_BUMP` to rebuild this environment's cached image now;
-otherwise it refreshes on its own within ~7 days. Download-then-run (not
-curl|bash) so a failed fetch reaches the else branch.
+otherwise it refreshes on its own within ~7 days. The bump rides on the URL
+as a query param, which also skips any stale CDN copy of the raw file.
+Download-then-run (not curl|bash) so a failed fetch reaches the else branch.
 
 Paste this into the environment's setup script field in the Claude Code web
 UI:
 
 ```bash
 REBUILD_ENVIRONMENT_BUMP=1
-if curl -fsSL "https://raw.githubusercontent.com/IanEdington/dotfiles/main/claude/cloud-setup.sh" -o /tmp/dotfiles-cloud-setup.sh; then
+if curl -fsSL "https://raw.githubusercontent.com/IanEdington/dotfiles/main/claude/cloud-setup.sh?v=${REBUILD_ENVIRONMENT_BUMP}" -o /tmp/dotfiles-cloud-setup.sh; then
   bash /tmp/dotfiles-cloud-setup.sh
 else
   mkdir -p ~/.claude
