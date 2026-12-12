@@ -65,6 +65,10 @@
           {
             "type": "command",
             "command": "~/.claude/hooks/session-memory.py"
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/session-title-reminder.py"
           }
         ]
       }
