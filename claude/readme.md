@@ -17,38 +17,65 @@ delivery mechanisms:
   runtime-managed files already there.
 
 ## Cloud environment setup script
+Claude dotfiles bootstrap, always tracking main. Bump
+`REBUILD_ENVIRONMENT_BUMP` to rebuild this environment's cached image now;
+otherwise it refreshes on its own within ~7 days. The bump rides on the URL
+as a query param, which also skips any stale CDN copy of the raw file.
+Download-then-run (not curl|bash) so a failed fetch reaches the else branch.
 
 Paste this into the environment's setup script field in the Claude Code web
 UI:
 
 ```bash
-# Claude dotfiles bootstrap, always tracking main. Bump DOTFILES_VERSION and
-# re-paste to rebuild this environment's cached image now; otherwise it
-# refreshes on its own within ~7 days. The version rides on the URL as a
-# query param, which also skips any stale CDN copy of the raw file.
-# Download-then-run (not curl|bash) so a failed fetch reaches the else branch.
-DOTFILES_VERSION=1
-if curl -fsSL "https://raw.githubusercontent.com/IanEdington/dotfiles/main/claude/cloud-setup.sh?v=${DOTFILES_VERSION}" -o /tmp/dotfiles-cloud-setup.sh; then
+REBUILD_ENVIRONMENT_BUMP=1
+if curl -fsSL "https://raw.githubusercontent.com/IanEdington/dotfiles/main/claude/cloud-setup.sh?v=${REBUILD_ENVIRONMENT_BUMP}" -o /tmp/dotfiles-cloud-setup.sh; then
   bash /tmp/dotfiles-cloud-setup.sh
 else
   mkdir -p ~/.claude
-  printf 'Tell the user: dotfiles cloud-setup.sh could not be fetched (version %s); this session runs with default config.\n' "${DOTFILES_VERSION}" > ~/.claude/CLAUDE.md
+  printf 'Tell the user: dotfiles cloud-setup.sh could not be fetched (bump %s); this session runs with default config.\n' "${REBUILD_ENVIRONMENT_BUMP}" > ~/.claude/CLAUDE.md
 fi
 ```
+
+### Network
+
+Limited, with package registries and MCP server hosts on. GitHub hosts,
+`raw.githubusercontent.com` included, are reachable without listing them, so
+the snippet needs no allowed hosts. Add only hosts a repo's build provably
+fetches; use the Full Access environment for one-off tasks that need more.
+
+### Per-repo environments
+
+Each repo with its own setup gets a personal environment named after it, so
+it is easy to find in the environment picker. Its setup script is the snippet
+above, unchanged, followed by the repo's own steps. Repo-specific setup never
+goes on Default, which every repo uses.
+
+The `dotfiles` environment, for this repo, adds shellcheck:
+
+```bash
+(apt-get update -qq && apt-get install -y -qq shellcheck) || echo "dotfiles: shellcheck install failed" >> ~/.cloud-setup-errors.log
+exit 0
+```
+
+`apt-get install` fails without the `apt-get update`: the image ships no
+package lists.
 
 ### Updating environments
 
 The setup script runs once per environment, then the filesystem snapshot is
-cached. The cache rebuilds only when the setup script text (or allowed
-network hosts) changes, or after roughly seven days. Since the snippet
-tracks main, every rebuild picks up the latest config, so pushed changes
-propagate everywhere within a week with no action.
+cached. The cache rebuilds only when the setup script text or network access
+changes, or after roughly seven days. Environment variables do not trigger a
+rebuild, so the bump lives in the script. Since the snippet tracks main,
+every rebuild picks up the latest config, so pushed changes propagate
+everywhere within a week with no action.
 
-To update an environment immediately: push to main, bump `DOTFILES_VERSION`
-in the environment's setup script, and start a session. To pin an exact
-version instead, `export DOTFILES_REF=<tag or SHA>` before the curl line and
-use the ref in the URL; cloud-setup.sh downloads the tarball at
-`DOTFILES_REF` (default main).
+To rebuild an environment now: push to main, then ask Claude in a session on
+that environment to "rebuild <environment>". It increments `REBUILD_ENVIRONMENT_BUMP`
+with `update_environment` (one approval card), and the next session builds
+fresh. `update_environment` edits only the environment the session runs in;
+for another, bump the number in Settings. To pin an exact version instead,
+`export DOTFILES_REF=<tag or SHA>` before the curl line and use the ref in the
+URL; cloud-setup.sh downloads the tarball at `DOTFILES_REF` (default main).
 
 ## What lives where
 

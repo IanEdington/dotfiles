@@ -11,6 +11,8 @@ Basic strategy
     - pip
 1. Document anything that isn't managed.
 
+Claude Code config, including cloud environment setup, is in [claude/readme.md](claude/readme.md).
+
 ## dotfiles I liked
 https://github.com/mathiasbynens/dotfiles  
 https://github.com/anishathalye/dotfiles  
