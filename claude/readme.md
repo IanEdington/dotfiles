@@ -17,11 +17,10 @@ delivery mechanisms:
   runtime-managed files already there.
 
 ## Cloud environment setup script
-Claude dotfiles bootstrap, always tracking main. Bump DOTFILES_VERSION to
-rebuild this environment's cached image now; otherwise it refreshes on its
-own within ~7 days. The version rides on the URL as a
-query param, which also skips any stale CDN copy of the raw file.
-Download-then-run (not curl|bash) so a failed fetch reaches the else branch.
+Claude dotfiles bootstrap, always tracking main. Bump
+`REBUILD_ENVIRONMENT_BUMP` to rebuild this environment's cached image now;
+otherwise it refreshes on its own within ~7 days. Download-then-run (not
+curl|bash) so a failed fetch reaches the else branch.
 
 Paste this into the environment's setup script field in the Claude Code web
 UI:
@@ -32,7 +31,7 @@ if curl -fsSL "https://raw.githubusercontent.com/IanEdington/dotfiles/main/claud
   bash /tmp/dotfiles-cloud-setup.sh
 else
   mkdir -p ~/.claude
-  printf 'Tell the user: dotfiles cloud-setup.sh could not be fetched (version %s); this session runs with default config.\n' "${DOTFILES_VERSION}" > ~/.claude/CLAUDE.md
+  printf 'Tell the user: dotfiles cloud-setup.sh could not be fetched (bump %s); this session runs with default config.\n' "${REBUILD_ENVIRONMENT_BUMP}" > ~/.claude/CLAUDE.md
 fi
 ```
 
@@ -70,7 +69,7 @@ every rebuild picks up the latest config, so pushed changes propagate
 everywhere within a week with no action.
 
 To rebuild an environment now: push to main, then ask Claude in a session on
-that environment to "rebuild <environment>". It increments `DOTFILES_VERSION`
+that environment to "rebuild <environment>". It increments `REBUILD_ENVIRONMENT_BUMP`
 with `update_environment` (one approval card), and the next session builds
 fresh. `update_environment` edits only the environment the session runs in;
 for another, bump the number in Settings. To pin an exact version instead,
