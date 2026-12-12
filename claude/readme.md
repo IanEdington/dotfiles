@@ -137,7 +137,12 @@ by Claude Code and not safe to edit directly. Go through `claude mcp add` /
 - `hooks/session-memory.py` runs on `UserPromptSubmit` and on `SessionStart`
   with matcher `compact`. At 250k tokens it asks Claude once to create or
   update the session memory doc (see CLAUDE.md, Session memory), and re-arms
-  when usage drops below 250k after compaction. After compaction it names the
+  when usage drops below 250k after compaction. From 400k it asks, on every
+  prompt, that the reply end by telling the user to run `/compact` (hooks cannot
+  run it), sent also as a `systemMessage`. The first prompt past 400k also asks
+  for the pre-compaction prep: memory doc, workspace state and lessons from
+  end-session Steps 1 and 4, and a handoff note; that prep re-arms below 400k
+  and replaces the 250k prompt. After compaction it names the
   doc to read first, found in the full transcript because the compaction
   summary can drop the link. It exits silently in run sessions (first prompt
   matching run-guard's role prefixes), so a stalled run points at the CLAUDE.md
