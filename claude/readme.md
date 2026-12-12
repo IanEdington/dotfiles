@@ -17,18 +17,18 @@ delivery mechanisms:
   runtime-managed files already there.
 
 ## Cloud environment setup script
+Claude dotfiles bootstrap, always tracking main. Bump DOTFILES_VERSION to
+rebuild this environment's cached image now; otherwise it refreshes on its
+own within ~7 days. The version rides on the URL as a
+query param, which also skips any stale CDN copy of the raw file.
+Download-then-run (not curl|bash) so a failed fetch reaches the else branch.
 
 Paste this into the environment's setup script field in the Claude Code web
 UI:
 
 ```bash
-# Claude dotfiles bootstrap, always tracking main. Bump DOTFILES_VERSION to
-# rebuild this environment's cached image now; otherwise it refreshes on its
-# own within ~7 days. The version rides on the URL as a
-# query param, which also skips any stale CDN copy of the raw file.
-# Download-then-run (not curl|bash) so a failed fetch reaches the else branch.
-DOTFILES_VERSION=1
-if curl -fsSL "https://raw.githubusercontent.com/IanEdington/dotfiles/main/claude/cloud-setup.sh?v=${DOTFILES_VERSION}" -o /tmp/dotfiles-cloud-setup.sh; then
+REBUILD_ENVIRONMENT_BUMP=1
+if curl -fsSL "https://raw.githubusercontent.com/IanEdington/dotfiles/main/claude/cloud-setup.sh" -o /tmp/dotfiles-cloud-setup.sh; then
   bash /tmp/dotfiles-cloud-setup.sh
 else
   mkdir -p ~/.claude
