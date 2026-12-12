@@ -11,24 +11,33 @@ Choose the title well (the whole value), then apply it.
 
 ## Step 1: Choose the title
 
-Write it like a good commit or PR title: a short, specific, subject-first noun
-phrase summarizing the whole body of work. Title the session's through-line, not
-just the first message, and draft a few to keep the most specific. What you
-want:
+Format: `<project>: <subject>`, plus ` [owner/repo#123]` when the session
+works on a specific issue or PR, e.g.
+`dotfiles: session naming hook [ianedington/dotfiles#42]`. The prefix groups
+sessions by the larger effort; the suffix is for grepping and lookup.
+
+**Project.** The larger effort, not necessarily the repo. Take it from the
+session itself (CLAUDE.md, the ticket, what the user said); otherwise use the
+repo name without the owner; otherwise one topic word. Lowercase, one or two
+words. No list of projects is kept anywhere, because these dotfiles are public.
+
+**Subject.** Write it like a good commit or PR title: a short, specific noun
+phrase summarizing the whole body of work. Title the session's through-line,
+not just the first message, and draft a few to keep the most specific.
 
 1. **Name the subject, not the activity.** "Fix parser unicode crash", not
    "Debugging". A verb is fine if a concrete noun follows.
-2. **Front-load the distinctive word** — sidebars truncate from the right.
+2. **Front-load the distinctive word**: sidebars truncate from the right.
 3. **Short noun phrase, ~2 to 6 words.** Sentence case, no trailing period.
-4. **Distinctive in the list.** Drop words every session shares: the repo name
-   the UI already shows, "session", "work", "help".
-5. **No appended explainer** after a dash or colon; keep the half that names it.
+4. **Distinctive in the list.** Drop words every session shares: "session",
+   "work", "help".
+5. **No appended explainer** after a dash; keep the half that names it.
 
-Unlike a commit or PR title, skip the `fix:`/`feat:` prefix and the imperative
-mood: a session is often a topic or a question, not a merged change ("Airflow
-retry backoff", not "fix: add DAG retry backoff").
+Skip the `fix:`/`feat:` prefix and the imperative mood: a session is often a
+topic or a question, not a merged change ("airflow: DAG retry backoff", not
+"fix: add DAG retry backoff").
 
-For a thin session (a quick question), a plain two-word topic is correct.
+For a thin session (a quick question), `<project>: <two-word topic>` is correct.
 
 ## Step 2: Apply it
 
