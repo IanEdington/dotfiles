@@ -12,7 +12,6 @@
   },
   "includeCoAuthoredBy": false,
   "permissions": {
-    "defaultMode": "auto",
     "deny": [
       "Bash(git push origin main:*)",
       "Bash(git push origin master:*)",
@@ -38,8 +37,10 @@
       "Bash(git push *refs/heads/master *)",
       "Bash(git push * +master)",
       "Bash(git push * +master *)"
-    ]
+    ],
+    "defaultMode": "auto"
   },
+  "model": "sonnet",
   "hooks": {
     "SessionStart": [
       {
@@ -186,13 +187,9 @@
       }
     ]
   },
-  "effortLevel": "low",
-  "editorMode": "vim",
-  "tui": "fullscreen",
-  "agentPushNotifEnabled": true,
-  "model": "sonnet",
-  "promptSuggestionEnabled": false,
-  "remoteControlAtStartup": true,
+  "enabledPlugins": {
+    "egm@egm": true
+  },
   "extraKnownMarketplaces": {
     "egm": {
       "source": {
@@ -201,12 +198,42 @@
       }
     }
   },
+  "effortLevel": "low",
   "modelSettings": {
     "claude-opus-5-5": {
       "autoCompactWindow": 1000000
+    },
+    "claude-fable-5-2": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-sonnet-5-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-haiku-5-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-fable-5-1": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-sonnet-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-opus-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-fable-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-opus-4-8": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-opus-4-7": {
+      "autoCompactWindow": 1000000
     }
   },
-  "enabledPlugins": {
-    "egm@egm": true
-  }
+  "promptSuggestionEnabled": false,
+  "tui": "fullscreen",
+  "editorMode": "vim",
+  "remoteControlAtStartup": true,
+  "agentPushNotifEnabled": true
 }
