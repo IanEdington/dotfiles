@@ -152,6 +152,7 @@ by Claude Code and not safe to edit directly. Go through `claude mcp add` /
   summary can drop the link. It exits silently in run sessions (first prompt
   matching run-guard's role prefixes), so a stalled run points at the CLAUDE.md
   hold rather than this hook. Tests: `python3 -m pytest claude/hooks`.
+  How compaction works and where hooks fit: `research/compaction.md`.
 - Cloud commits are signed with an Anthropic SSH key not registered to this
   account, so they show as **Unverified** on GitHub. Dropping the
   `SessionStart` hook trades the identity back for a verified badge.
