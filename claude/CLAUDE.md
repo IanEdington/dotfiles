@@ -44,7 +44,7 @@ These rules hold in sessions where I am the reader.
 ## Session memory
 A session memory doc is your notes for surviving compaction. It is never sent to me to read.
 
-- **When it exists.** `/spike` starts a new one, linking the previous one. The context hook asks for one at 250k tokens if none exists. `/go` writes goals and framing to it only if it already exists.
+- **When it exists.** `/spike` starts a new one, linking the previous one. The context hook asks for one at 200k tokens if none exists. `/go` writes goals and framing to it only if it already exists.
 - **Where.** A Claude Doc titled `Session memory: <topic>`. Without Claude Docs, `<scratchpad>/session-memory.md`, flagged in every Open block because it is lost with the container.
 - **Template**, with a date on every fact that can go stale:
   1. Goal and intent, with my key asks quoted word for word

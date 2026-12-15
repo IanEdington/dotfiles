@@ -51,22 +51,22 @@ def env(tmp_path, monkeypatch):
 
 
 def test_silent_below_threshold(env):
-    assert env([user("hi"), assistant(249_000)]) is None
+    assert env([user("hi"), assistant(199_000)]) is None
 
 
 def test_fires_once_at_threshold(env):
-    assert "Create a session memory doc" in env([user("hi"), assistant(251_000)])
-    assert env([user("hi"), assistant(252_000)]) is None
+    assert "Create a session memory doc" in env([user("hi"), assistant(201_000)])
+    assert env([user("hi"), assistant(202_000)]) is None
 
 
 def test_rearms_after_compaction(env):
-    env([user("hi"), assistant(251_000)])
+    env([user("hi"), assistant(201_000)])
     assert env([user("hi"), assistant(105_000)]) is None
-    assert env([user("hi"), assistant(251_000)]) is not None
+    assert env([user("hi"), assistant(201_000)]) is not None
 
 
 def test_names_existing_doc(env):
-    assert DOC_ID in env([user("hi"), *doc_created(), assistant(251_000)])
+    assert DOC_ID in env([user("hi"), *doc_created(), assistant(201_000)])
 
 
 def test_compact_names_doc(env):
@@ -102,7 +102,7 @@ def test_scratch_file_fallback(env):
 
 @pytest.mark.parametrize("prompt", ["You are a worker in run 7", "You are the controller for run 7"])
 def test_silent_in_run_sessions(env, prompt):
-    assert env([user(prompt), assistant(251_000)]) is None
+    assert env([user(prompt), assistant(201_000)]) is None
     assert env([user(prompt)], event="SessionStart") is None
 
 
@@ -131,7 +131,7 @@ def test_compact_prep_then_nudge_every_prompt(tmp_path):
     assert "/compact" in second["systemMessage"]
 
 
-def test_compact_prep_suppresses_250k_prompt(env):
+def test_compact_prep_suppresses_200k_prompt(env):
     assert "prepare for compaction" in env([user("hi"), assistant(401_000)])
     assert env([user("hi"), assistant(300_000)]) is None
 
@@ -142,7 +142,7 @@ def test_compact_prep_rearms_after_compaction(env):
     assert "prepare for compaction" in env([user("hi"), assistant(401_000)])
 
 
-def test_compact_prep_rearms_when_summary_lands_above_250k(env):
+def test_compact_prep_rearms_when_summary_lands_above_200k(env):
     env([user("hi"), assistant(401_000)])
     env([user("hi"), assistant(300_000)])
     assert "prepare for compaction" in env([user("hi"), assistant(401_000)])
@@ -150,3 +150,33 @@ def test_compact_prep_rearms_when_summary_lands_above_250k(env):
 
 def test_compact_prep_silent_in_run_sessions(env):
     assert env([user("You are a worker in run 7"), assistant(401_000)]) is None
+
+
+def test_precompact_keeps_doc_and_labels(tmp_path):
+    transcript = tmp_path / "t.jsonl"
+    transcript.write_text("\n".join(json.dumps(r) for r in [user("hi"), *doc_created()]) + "\n")
+    payload = {"transcript_path": str(transcript), "hook_event_name": "PreCompact", "trigger": "auto"}
+    out = subprocess.run([sys.executable, str(HOOK)], input=json.dumps(payload),
+                         capture_output=True, text=True, env={"XDG_RUNTIME_DIR": str(tmp_path)})
+    assert out.returncode == 0 and out.stderr == ""
+    assert DOC_ID in out.stdout and "labelled" in out.stdout
+    assert not out.stdout.lstrip().startswith("{")
+
+
+def test_precompact_without_doc(tmp_path):
+    transcript = tmp_path / "t.jsonl"
+    transcript.write_text(json.dumps(user("hi")) + "\n")
+    payload = {"transcript_path": str(transcript), "hook_event_name": "PreCompact", "trigger": "manual"}
+    out = subprocess.run([sys.executable, str(HOOK)], input=json.dumps(payload),
+                         capture_output=True, text=True, env={"XDG_RUNTIME_DIR": str(tmp_path)})
+    assert out.returncode == 0 and out.stderr == ""
+    assert "session memory doc" not in out.stdout and "labelled" in out.stdout
+
+
+def test_precompact_silent_in_run_sessions(tmp_path):
+    transcript = tmp_path / "t.jsonl"
+    transcript.write_text(json.dumps(user("You are a worker in run 7")) + "\n")
+    payload = {"transcript_path": str(transcript), "hook_event_name": "PreCompact", "trigger": "auto"}
+    out = subprocess.run([sys.executable, str(HOOK)], input=json.dumps(payload),
+                         capture_output=True, text=True, env={"XDG_RUNTIME_DIR": str(tmp_path)})
+    assert out.returncode == 0 and out.stderr == "" and out.stdout == ""
