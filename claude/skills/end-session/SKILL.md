@@ -101,15 +101,17 @@ tell padding from real findings.
 
 ## Step 4: Lessons worth persisting
 
-Most sessions produce none; a forced one dilutes the file it lands in. A
-lesson takes this form or it is not one:
+A forced lesson dilutes the file it lands in, and a dropped one repeats
+the rework. A lesson takes this form or it is not one:
 
 > Next time [situation], do [Y] instead of [Z], because [the correction,
 > error text, or failed command].
 
-Only three triggers earn one: the user corrected you, you repeated a
-mistake, or you burned time on a non-obvious project fact. Anything else
-is an observation: one line in the report, or drop it.
+It earns a place when work had to be redone: the user corrected you, you
+caught your own mistake, a misunderstanding sent work back, you repeated
+a mistake, or you burned time on a non-obvious project fact. Drop it only
+if a future session couldn't act on it; anything else is an observation:
+one line in the report, or drop it.
 
 Place each lesson on the first rung that fits, and say why higher rungs
 didn't:
@@ -119,7 +121,8 @@ didn't:
 2. **Preventable by a script, CI check, or test.**
 3. **About one tool, area, or document type**: that skill, doc, style
    guide, or memory note, following any memory or docs skill's write
-   protocol.
+   protocol. When no skill covers the area and lessons for it keep
+   coming, propose a new skill.
 4. **Needed by every session from day one**: `CLAUDE.md`, one or two
    lines.
 
