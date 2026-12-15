@@ -1,4 +1,5 @@
 {
+    "global": { "show_in_menu_bar": false },
     "profiles": [
         {
             "complex_modifications": {
@@ -10,7 +11,12 @@
                             {
                                 "conditions": [
                                     {
-                                        "identifiers": [{ "product_id": 6505, "vendor_id": 12951 }],
+                                        "identifiers": [
+                                            {
+                                                "product_id": 6505,
+                                                "vendor_id": 12951
+                                            }
+                                        ],
                                         "type": "device_unless"
                                     }
                                 ],
@@ -29,7 +35,12 @@
                             {
                                 "conditions": [
                                     {
-                                        "identifiers": [{ "product_id": 6505, "vendor_id": 12951 }],
+                                        "identifiers": [
+                                            {
+                                                "product_id": 6505,
+                                                "vendor_id": 12951
+                                            }
+                                        ],
                                         "type": "device_unless"
                                     }
                                 ],
@@ -48,7 +59,12 @@
                             {
                                 "conditions": [
                                     {
-                                        "identifiers": [{ "product_id": 6505, "vendor_id": 12951 }],
+                                        "identifiers": [
+                                            {
+                                                "product_id": 6505,
+                                                "vendor_id": 12951
+                                            }
+                                        ],
                                         "type": "device_unless"
                                     }
                                 ],
@@ -67,7 +83,12 @@
                             {
                                 "conditions": [
                                     {
-                                        "identifiers": [{ "product_id": 6505, "vendor_id": 12951 }],
+                                        "identifiers": [
+                                            {
+                                                "product_id": 6505,
+                                                "vendor_id": 12951
+                                            }
+                                        ],
                                         "type": "device_unless"
                                     }
                                 ],
@@ -87,7 +108,12 @@
                             {
                                 "conditions": [
                                     {
-                                        "identifiers": [{ "product_id": 6505, "vendor_id": 12951 }],
+                                        "identifiers": [
+                                            {
+                                                "product_id": 6505,
+                                                "vendor_id": 12951
+                                            }
+                                        ],
                                         "type": "device_unless"
                                     }
                                 ],
@@ -107,7 +133,12 @@
                             {
                                 "conditions": [
                                     {
-                                        "identifiers": [{ "product_id": 6505, "vendor_id": 12951 }],
+                                        "identifiers": [
+                                            {
+                                                "product_id": 6505,
+                                                "vendor_id": 12951
+                                            }
+                                        ],
                                         "type": "device_unless"
                                     }
                                 ],
@@ -127,7 +158,12 @@
                             {
                                 "conditions": [
                                     {
-                                        "identifiers": [{ "product_id": 6505, "vendor_id": 12951 }],
+                                        "identifiers": [
+                                            {
+                                                "product_id": 6505,
+                                                "vendor_id": 12951
+                                            }
+                                        ],
                                         "type": "device_unless"
                                     }
                                 ],
@@ -149,11 +185,7 @@
                                     "key_code": "1",
                                     "modifiers": { "mandatory": ["control"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m space --focus 1"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m space --focus 1" }],
                                 "type": "basic"
                             },
                             {
@@ -161,11 +193,7 @@
                                     "key_code": "2",
                                     "modifiers": { "mandatory": ["control"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m space --focus 2"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m space --focus 2" }],
                                 "type": "basic"
                             },
                             {
@@ -173,11 +201,7 @@
                                     "key_code": "3",
                                     "modifiers": { "mandatory": ["control"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m space --focus 3"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m space --focus 3" }],
                                 "type": "basic"
                             },
                             {
@@ -185,11 +209,7 @@
                                     "key_code": "4",
                                     "modifiers": { "mandatory": ["control"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m space --focus 4"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m space --focus 4" }],
                                 "type": "basic"
                             },
                             {
@@ -197,11 +217,7 @@
                                     "key_code": "5",
                                     "modifiers": { "mandatory": ["control"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m space --focus 5"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m space --focus 5" }],
                                 "type": "basic"
                             },
                             {
@@ -209,11 +225,7 @@
                                     "key_code": "6",
                                     "modifiers": { "mandatory": ["control"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m space --focus 6"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m space --focus 6" }],
                                 "type": "basic"
                             },
                             {
@@ -221,11 +233,7 @@
                                     "key_code": "7",
                                     "modifiers": { "mandatory": ["control"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m space --focus 7"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m space --focus 7" }],
                                 "type": "basic"
                             },
                             {
@@ -233,11 +241,7 @@
                                     "key_code": "8",
                                     "modifiers": { "mandatory": ["control"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m space --focus 8"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m space --focus 8" }],
                                 "type": "basic"
                             },
                             {
@@ -245,11 +249,7 @@
                                     "key_code": "9",
                                     "modifiers": { "mandatory": ["control"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m space --focus 9"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m space --focus 9" }],
                                 "type": "basic"
                             },
                             {
@@ -257,11 +257,7 @@
                                     "key_code": "0",
                                     "modifiers": { "mandatory": ["control"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m space --focus 10"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m space --focus 10" }],
                                 "type": "basic"
                             },
                             {
@@ -269,11 +265,7 @@
                                     "key_code": "1",
                                     "modifiers": { "mandatory": ["control", "shift"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m window --space 1"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m window --space 1" }],
                                 "type": "basic"
                             },
                             {
@@ -281,11 +273,7 @@
                                     "key_code": "2",
                                     "modifiers": { "mandatory": ["control", "shift"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m window --space 2"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m window --space 2" }],
                                 "type": "basic"
                             },
                             {
@@ -293,11 +281,7 @@
                                     "key_code": "3",
                                     "modifiers": { "mandatory": ["control", "shift"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m window --space 3"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m window --space 3" }],
                                 "type": "basic"
                             },
                             {
@@ -305,11 +289,7 @@
                                     "key_code": "4",
                                     "modifiers": { "mandatory": ["control", "shift"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m window --space 4"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m window --space 4" }],
                                 "type": "basic"
                             },
                             {
@@ -317,11 +297,7 @@
                                     "key_code": "5",
                                     "modifiers": { "mandatory": ["control", "shift"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m window --space 5"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m window --space 5" }],
                                 "type": "basic"
                             },
                             {
@@ -329,11 +305,7 @@
                                     "key_code": "6",
                                     "modifiers": { "mandatory": ["control", "shift"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m window --space 6"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m window --space 6" }],
                                 "type": "basic"
                             },
                             {
@@ -341,11 +313,7 @@
                                     "key_code": "7",
                                     "modifiers": { "mandatory": ["control", "shift"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m window --space 7"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m window --space 7" }],
                                 "type": "basic"
                             },
                             {
@@ -353,11 +321,7 @@
                                     "key_code": "8",
                                     "modifiers": { "mandatory": ["control", "shift"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m window --space 8"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m window --space 8" }],
                                 "type": "basic"
                             },
                             {
@@ -365,11 +329,7 @@
                                     "key_code": "9",
                                     "modifiers": { "mandatory": ["control", "shift"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m window --space 9"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m window --space 9" }],
                                 "type": "basic"
                             },
                             {
@@ -377,11 +337,7 @@
                                     "key_code": "0",
                                     "modifiers": { "mandatory": ["control", "shift"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m window --space 10"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; yabai -m window --space 10" }],
                                 "type": "basic"
                             },
                             {
@@ -389,11 +345,7 @@
                                     "key_code": "h",
                                     "modifiers": { "mandatory": ["control"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; ~/.dotfiles/macOS/yabai/cycle-window.sh prev"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; ~/.dotfiles/macOS/yabai/cycle-window.sh prev" }],
                                 "type": "basic"
                             },
                             {
@@ -401,11 +353,7 @@
                                     "key_code": "l",
                                     "modifiers": { "mandatory": ["control"] }
                                 },
-                                "to": [
-                                    {
-                                        "shell_command": "export PATH=/opt/homebrew/bin:$PATH; ~/.dotfiles/macOS/yabai/cycle-window.sh next"
-                                    }
-                                ],
+                                "to": [{ "shell_command": "export PATH=/opt/homebrew/bin:$PATH; ~/.dotfiles/macOS/yabai/cycle-window.sh next" }],
                                 "type": "basic"
                             }
                         ]
@@ -414,11 +362,19 @@
             },
             "devices": [
                 {
-                    "identifiers": { "is_keyboard": true, "product_id": 219, "vendor_id": 1118 },
+                    "identifiers": {
+                        "is_keyboard": true,
+                        "product_id": 219,
+                        "vendor_id": 1118
+                    },
                     "manipulate_caps_lock_led": false
                 },
                 {
-                    "identifiers": { "is_keyboard": true, "product_id": 6505, "vendor_id": 12951 },
+                    "identifiers": {
+                        "is_keyboard": true,
+                        "product_id": 6505,
+                        "vendor_id": 12951
+                    },
                     "ignore": false,
                     "manipulate_caps_lock_led": false
                 }
@@ -432,16 +388,46 @@
                     "from": { "key_code": "f2" },
                     "to": [{ "key_code": "display_brightness_increment" }]
                 },
-                { "from": { "key_code": "f3" }, "to": [{ "key_code": "mission_control" }] },
-                { "from": { "key_code": "f4" }, "to": [{ "key_code": "launchpad" }] },
-                { "from": { "key_code": "f5" }, "to": [{ "key_code": "illumination_decrement" }] },
-                { "from": { "key_code": "f6" }, "to": [{ "key_code": "illumination_increment" }] },
-                { "from": { "key_code": "f7" }, "to": [{ "key_code": "rewind" }] },
-                { "from": { "key_code": "f8" }, "to": [{ "key_code": "play_or_pause" }] },
-                { "from": { "key_code": "f9" }, "to": [{ "key_code": "fastforward" }] },
-                { "from": { "key_code": "f10" }, "to": [{ "key_code": "mute" }] },
-                { "from": { "key_code": "f11" }, "to": [{ "key_code": "volume_decrement" }] },
-                { "from": { "key_code": "f12" }, "to": [{ "key_code": "volume_increment" }] }
+                {
+                    "from": { "key_code": "f3" },
+                    "to": [{ "key_code": "mission_control" }]
+                },
+                {
+                    "from": { "key_code": "f4" },
+                    "to": [{ "key_code": "launchpad" }]
+                },
+                {
+                    "from": { "key_code": "f5" },
+                    "to": [{ "key_code": "illumination_decrement" }]
+                },
+                {
+                    "from": { "key_code": "f6" },
+                    "to": [{ "key_code": "illumination_increment" }]
+                },
+                {
+                    "from": { "key_code": "f7" },
+                    "to": [{ "key_code": "rewind" }]
+                },
+                {
+                    "from": { "key_code": "f8" },
+                    "to": [{ "key_code": "play_or_pause" }]
+                },
+                {
+                    "from": { "key_code": "f9" },
+                    "to": [{ "key_code": "fastforward" }]
+                },
+                {
+                    "from": { "key_code": "f10" },
+                    "to": [{ "key_code": "mute" }]
+                },
+                {
+                    "from": { "key_code": "f11" },
+                    "to": [{ "key_code": "volume_decrement" }]
+                },
+                {
+                    "from": { "key_code": "f12" },
+                    "to": [{ "key_code": "volume_increment" }]
+                }
             ],
             "name": "Default profile",
             "selected": true,
@@ -454,7 +440,10 @@
         },
         {
             "name": "none",
-            "virtual_hid_keyboard": { "country_code": 0, "keyboard_type_v2": "ansi" }
+            "virtual_hid_keyboard": {
+                "country_code": 0,
+                "keyboard_type_v2": "ansi"
+            }
         }
     ]
 }

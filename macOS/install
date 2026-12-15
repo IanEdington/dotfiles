@@ -45,7 +45,8 @@ if ! xcode-select -version &> /dev/null ; then
     sudo xcodebuild -license accept
 fi
 
-dotfiles::symlink_files ~/.dotfiles/macOS/karabiner.json ~/.config/karabiner/karabiner.json
+# The whole folder: Karabiner saves by replacing karabiner.json, which breaks a file link.
+dotfiles::symlink_files ~/.dotfiles/macOS/karabiner ~/.config/karabiner
 
 source ./terminfo/install
 
