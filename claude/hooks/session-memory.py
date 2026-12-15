@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UserPromptSubmit and SessionStart(compact) hook for the session memory doc.
+"""UserPromptSubmit, PreCompact, and SessionStart(compact) hook for the session memory doc.
 
 UserPromptSubmit: once context reaches THRESHOLD tokens, ask Claude to create
 or update the session memory doc. Re-arms when usage falls back below the
@@ -10,11 +10,16 @@ the user to run /compact (a hook cannot run it). The first prompt past it also
 asks for the full pre-compaction prep: memory doc, workspace state, lessons, and
 a handoff note. That prep re-arms when usage falls back below COMPACT_THRESHOLD.
 
+PreCompact: print instructions that Claude Code appends to the compaction
+summary prompt, so the summary keeps the memory doc's link and the open
+labelled items. Claude gets no turn before compaction, idle compaction
+included, so this is the only point where the hook can shape what survives.
+
 SessionStart with matcher `compact`: tell Claude which memory doc to read
 before replying, or that there is none. The compaction summary may drop the
 doc's link, so the hook finds it in the full transcript instead.
 
-Both events exit silently in autonomous run sessions, so that a stalled run
+All events exit silently in autonomous run sessions, so that a stalled run
 can be traced to the CLAUDE.md hold rather than to these hooks.
 """
 
@@ -24,7 +29,8 @@ import re
 import sys
 from pathlib import Path
 
-THRESHOLD = 250_000
+# Idle compaction fires from 200k (CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS default), so the doc exists before it can.
+THRESHOLD = 200_000
 COMPACT_THRESHOLD = 400_000
 TITLE_PREFIX = "Session memory:"
 SCRATCH_FILE = "session-memory.md"
@@ -200,6 +206,17 @@ def on_prompt(transcript: Path, state_file: Path) -> tuple[str, str] | None:
     ), ""
 
 
+def summary_instructions(lines: list[str]) -> str:
+    ref = memory_ref(lines)
+    doc = (f"Name the session memory doc ({ref}) in Current Work and tell the reader to read it first. "
+           if ref else "")
+    return (
+        doc + "Under Pending Tasks, list every labelled item (like `k)`) from user or assistant messages "
+        "that the user has not answered, with its label and full text. Keep the "
+        "'Decided (two-way)' items and who decided each."
+    )
+
+
 def on_compact(lines: list[str]) -> str:
     ref = memory_ref(lines)
     if ref:
@@ -219,6 +236,10 @@ def main() -> None:
         return
 
     event = payload.get("hook_event_name", "")
+    if event == "PreCompact":
+        # Plain stdout, not JSON: Claude Code appends it to the summary instructions.
+        print(summary_instructions(read_lines(transcript)))
+        return
     if event == "SessionStart":
         result = (on_compact(read_lines(transcript)), "")
     else:
