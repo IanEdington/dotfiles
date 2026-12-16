@@ -101,38 +101,13 @@ tell padding from real findings.
 
 ## Step 4: Lessons worth persisting
 
-A forced lesson dilutes the file it lands in, and a dropped one repeats
-the rework. A lesson takes this form or it is not one:
-
-> Next time [situation], do [Y] instead of [Z], because [the correction,
-> error text, or failed command].
-
-It earns a place when work had to be redone: the user corrected you, you
-caught your own mistake, a misunderstanding sent work back, you repeated
-a mistake, or you burned time on a non-obvious project fact. Drop it only
-if a future session couldn't act on it; anything else is an observation:
-one line in the report, or drop it.
-
-Place each lesson on the first rung that fits, and say why higher rungs
-didn't:
-
-1. **Recurring and visible in a tool call**: a hook or `permissions.deny`
-   rule. Sketch event, matcher, condition, and action.
-2. **Preventable by a script, CI check, or test.**
-3. **About one tool, area, or document type**: that skill, doc, style
-   guide, or memory note, following any memory or docs skill's write
-   protocol. When no skill covers the area and lessons for it keep
-   coming, propose a new skill.
-4. **Needed by every session from day one**: `CLAUDE.md`, one or two
-   lines.
-
-Read the target first so the lesson doesn't duplicate or contradict it.
-Apply rung 3 edits directly and list the files touched. Propose the rest
-as exact text or a sketch plus its target, and let the user approve.
+Run the `lookback` skill. Its root causes and candidates fill Lessons to
+persist; "none this session" is valid when no work had to be redone.
 
 ## Step 5: Handoff
 
-Write for a next session that starts cold. Cover briefly:
+Write for a next session that starts cold. If a session memory doc exists,
+bring it current first; the handoff points to it. Cover briefly:
 
 - Outcomes, not narrative.
 - Decisions and why, including rejected alternatives, so they aren't
@@ -172,7 +147,7 @@ owes). Detail lives below.]
 ### What you're probably missing
 ### Workspace state
 [One line when nothing needs action; itemize only what does.]
-### Lessons to persist (or "none this session")
+### Lessons to persist (from lookback, or "none this session")
 ### Handoff
 [A `claude --resume` note states only what will still be true when read;
 no token counts.]
