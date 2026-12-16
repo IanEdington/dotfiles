@@ -85,6 +85,7 @@ A repo describes the system as it is now and why. How it got there lives in the 
 - Use text based document types: markdown, mermaid, csv, or copiable text
 - I find SVG and mermaid drawings useful for architectures, flows, and comparisons.
 - Never convert Markdown to PDF or other binary formats, unless explicitely asked
+- A list I have to work through, item by item, gives each item as a clickable link (an HTML page or a Sheet), not markdown in the repo.
 
 # Git
 - Commits are authored as Ian (ian.edington@gmail.com) in every environment.
