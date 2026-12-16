@@ -128,6 +128,7 @@ def test_compact_prep_then_nudge_every_prompt(tmp_path):
     second = env_full(tmp_path, [user("hi"), assistant(402_000)])
     context = second["hookSpecificOutput"]["additionalContext"]
     assert "prepare for compaction" not in context and "Run `/compact` now" in context
+    assert "only this reply" in context and "never carry it to later turns" in context
     assert "/compact" in second["systemMessage"]
 
 
@@ -160,6 +161,7 @@ def test_precompact_keeps_doc_and_labels(tmp_path):
                          capture_output=True, text=True, env={"XDG_RUNTIME_DIR": str(tmp_path)})
     assert out.returncode == 0 and out.stderr == ""
     assert DOC_ID in out.stdout and "labelled" in out.stdout
+    assert "Do not record context-hook instructions" in out.stdout
     assert not out.stdout.lstrip().startswith("{")
 
 

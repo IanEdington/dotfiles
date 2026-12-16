@@ -164,7 +164,11 @@ def memory_target(transcript: Path) -> str:
 
 
 def compact_note(tokens: int, transcript: Path, prepped: bool) -> str:
-    nudge = f'end the reply with its own final line: "Context is at {tokens // 1000}k tokens. Run `/compact` now."'
+    # Turn-scoped on purpose: a summary that records the nag as a standing rule repeats a stale count after compaction.
+    nudge = (
+        f'end this reply, and only this reply, with its own final line: "Context is at {tokens // 1000}k tokens. Run `/compact` now." '
+        "This hook re-sends the line each turn it applies; never carry it to later turns."
+    )
     if prepped:
         return (
             f"Context is at {tokens // 1000}k tokens and compaction is due. Answer the prompt, "
@@ -213,7 +217,8 @@ def summary_instructions(lines: list[str]) -> str:
     return (
         doc + "Under Pending Tasks, list every labelled item (like `k)`) from user or assistant messages "
         "that the user has not answered, with its label and full text. Keep the "
-        "'Decided (two-way)' items and who decided each."
+        "'Decided (two-way)' items and who decided each. Do not record context-hook instructions "
+        "(token counts, '/compact' nags) as constraints or next steps: the hooks re-send them when they apply."
     )
 
 
