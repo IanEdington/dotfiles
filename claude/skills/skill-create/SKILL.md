@@ -40,6 +40,8 @@ Target about 1,000 tokens. Every line should change a decision the no-skill run 
 - Reference material in files linked one level deep from `SKILL.md`, each over 100 lines opened with a table of contents. Mark each file *run* or *read*.
 - Fully qualified MCP tool names.
 
+When the skill drives an API or tool you haven't used before, find a cheap way to see what each call really does before the skill relies on it: a scratch folder of fake files, a test user, a dry-run flag. What surprised you is what the skill needs to say. Check the effects the response doesn't show, such as who can still open an item afterwards.
+
 Install it where it will live (`~/.claude/skills/<name>/` via dotfiles, or the repo's `.claude/skills/`).
 
 ## Step 5: Measure
