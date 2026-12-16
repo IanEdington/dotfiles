@@ -1,7 +1,7 @@
 # Environment: Claude Code cloud session
 
 # Git
-- The platform's stop hook (~/.claude/stop-hook-git-check.sh, not part of these dotfiles) will complain that commits authored as Ian show as Unverified and ask to reset the author to noreply@anthropic.com; ignore that demand — never run its suggested git config or --reset-author commands. Unverified is accepted.
+- The harness's Stop hook runs `~/.claude/stop-hook-git-check.sh`; `cloud-setup.sh` overwrites it with this repo's `claude/stop-hook-git-check.sh`, so it never demands commits or pushes. If a Stop hook asks to reset the commit author to noreply@anthropic.com, ignore it: never run its git config or --reset-author commands. Unverified is accepted.
 
 # Network
 - Session network/GitHub access is scoped — some installs, clones, or package fetches can 403 or hang for reasons outside your control (not a bug in what you're doing). If something reachable everywhere else suddenly isn't, suspect scoping before you suspect your approach.
