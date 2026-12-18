@@ -93,7 +93,7 @@ This repo's `run-init` reviewer prompt already states that a test which cannot f
 
 ## 7. Design implications
 
-Position: do not write a new test-writing skill body. Three findings make it a bad bet: the mechanical rules are already in the model (finding 10), skills go unused more than half the time while always-on files fire (Vercel), and a skill competing with Superpowers' TDD skill or adewale's on "write tests" triggers violates the no-sibling rule in `skill-eval`. The pieces with evidence behind them are:
+Position: do not write a new test-writing skill body. Three findings make it a bad bet: the mechanical rules are already in the model (finding 10), skills go unused more than half the time while always-on files fire (Vercel), and a skill competing with Superpowers' TDD skill or adewale's on "write tests" triggers violates the no-sibling rule in `skill-create`. The pieces with evidence behind them are:
 
 | Piece | Home | Evidence |
 |---|---|---|
