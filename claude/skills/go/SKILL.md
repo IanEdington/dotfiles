@@ -1,5 +1,6 @@
 ---
 name: go
+disable-model-invocation: true
 description: Lifts the hold on action and builds what the session decided: code, config, PRs, and messages. Use when the user invokes /go. Inside a spike it also ends the spike, building from the memory doc. Not for a design that needs an EGM design doc first (use spike-draft), nor for starting a spike (use spike).
 ---
 
