@@ -1,11 +1,12 @@
 ---
 name: go
+disable-model-invocation: true
 description: Lifts the hold on action and builds what the session decided: code, config, PRs, and messages. Use when the user invokes /go. Inside a spike it also ends the spike, building from the memory doc. Not for a design that needs an EGM design doc first (use spike-draft), nor for starting a spike (use spike).
 ---
 
 # go: from discussion to building
 
-Until `/go`, the session holds every action with side effects (CLAUDE.md, "Hold until `/go`"). `/go` lifts the hold for the work decided so far. The user's typed `/go` opens the gate (`~/.claude/hooks/hold.py`); loading this skill does not. If the user did not type `/go`, stop.
+Until `/go`, the session holds every action with side effects (CLAUDE.md, "Hold until `/go`"). `/go` lifts the hold for the work decided so far.
 
 1. **Find the items.** If a session memory doc exists, re-read it; its open-items checklist is the source. Otherwise use the latest Open block. An item is identified by its label and a short title.
 2. **Check readiness.** An item is closed when the user answered it or Claude logged it as a two-way decision, and out when the user said so. Unconfirmed acceptance criteria count as open. If anything is open, run `~/.claude/hooks/hold.py close`, reply with an Open block listing those items, and stop: `/go` builds nothing until every item is decided in or out.

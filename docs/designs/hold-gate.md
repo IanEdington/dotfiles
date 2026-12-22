@@ -51,7 +51,7 @@ stateDiagram-v2
 
 **Prompt hook.** `hold.py prompt` on UserPromptSubmit: a line that is `/go`, alone or with arguments, creates the file; `/hold` deletes it. The line can sit anywhere in the prompt, because a reply that quotes Claude puts the command last. `<agent-message>`, `<task-notification>`, `<system-reminder>`, `<wake>`, `<event>`, `<webhook-payload>`, `<child-session-event>`, and `<pasted_content>` blocks and `>` quotes are ignored: the user did not type them.
 
-**Skill loading.** The harness expands a slash command only at the start of a prompt. For a `/go` below a quote, Claude loads the skill with the Skill tool, which refuses skills marked `disable-model-invocation`. The `go` and `hold` skills therefore do not carry that flag. Claude loading `go` does not open the gate; only the prompt hook does. Loading `hold` closes it.
+**Skill loading.** The harness expands a slash command only at the start of a prompt, and the `go` skill carries `disable-model-invocation`, so Claude cannot load it. A `/go` below a quote opens the gate without loading the skill's steps; the user puts `/go` first to get both.
 
 **Close.** `hold.py close` deletes the file, using `CLAUDE_CODE_SESSION_ID`. It exits non-zero if the variable is unset.
 
