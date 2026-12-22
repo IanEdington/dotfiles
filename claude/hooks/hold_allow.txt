@@ -1,6 +1,9 @@
 # Actions hold.py lets through before /go, one glob per line. A line matches the
 # action named in a denial: an MCP tool name, `git <verb>`, `gh <group> <verb>`,
-# or `Edit <path>`.
+# or `Edit <absolute path>`.
+
+# Design drafts, in any repo
+Edit */docs/designs/*
 
 # The desktop app's progress display, called every turn
 mcp__ccd_turn__*

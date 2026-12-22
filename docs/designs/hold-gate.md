@@ -14,8 +14,8 @@ A prose rule alone does not hold. On 2026-12-21, before any `/go`, a session rea
 
 ## Goals
 
-*   Before `/go`, no push, no `gh` write, no change to a named branch, no edit outside scratch paths, and no MCP call that is neither a recognized read nor on the allowlist.
-*   Exploration continues: reads, scratch files, and trial rebases in detached scratch worktrees pass.
+*   Before `/go`, no push, no `gh` write, no change to a named branch, no file edit outside scratch paths and `docs/designs/`, and no MCP call that is neither a recognized read nor on the allowlist.
+*   Exploration continues: reads, scratch files, design drafts, and trial rebases in detached scratch worktrees pass.
 *   Every wrong denial reaches the user with a proposed allowlist entry.
 *   Run sessions and tangent sessions are never gated.
 *   No work done before `/go` is reused in the build.
@@ -24,6 +24,7 @@ A prose rule alone does not hold. On 2026-12-21, before any `/go`, a session rea
 
 *   Stopping deliberate workarounds. The gate prevents mistakes.
 *   Catching file writes made through shell commands, or `curl` writes.
+*   Protecting uncommitted work. `git restore`, `git clean`, `git checkout -- <path>`, and `git stash` pass; other hooks and permission rules still apply to them.
 
 ## Critical User Journeys (CUJs)
 
@@ -48,9 +49,9 @@ stateDiagram-v2
 
 **State.** The file `~/.claude/session-env/<session_id>/hold`. Present means open.
 
-**Prompt hook.** `hold.py prompt` on UserPromptSubmit: a line that is `/go`, alone or with arguments, creates the file; `/hold` deletes it. The line can sit anywhere in the prompt, because a reply that quotes Claude puts the command last. `<agent-message>`, `<task-notification>`, `<system-reminder>`, `<wake>`, `<webhook-payload>`, and `<pasted_content>` blocks and `>` quotes are ignored: the user did not type them.
+**Prompt hook.** `hold.py prompt` on UserPromptSubmit: a line that is `/go`, alone or with arguments, creates the file; `/hold` deletes it. The line can sit anywhere in the prompt, because a reply that quotes Claude puts the command last. `<agent-message>`, `<task-notification>`, `<system-reminder>`, `<wake>`, `<event>`, `<webhook-payload>`, `<child-session-event>`, and `<pasted_content>` blocks and `>` quotes are ignored: the user did not type them.
 
-**Skill loading.** The harness expands a slash command only at the start of a prompt. For a `/go` below a quote, Claude loads the skill with the Skill tool, which refuses skills marked `disable-model-invocation`. The `go` and `hold` skills therefore do not carry that flag. Claude loading the skill does not open the gate; only the prompt hook does.
+**Skill loading.** The harness expands a slash command only at the start of a prompt. For a `/go` below a quote, Claude loads the skill with the Skill tool, which refuses skills marked `disable-model-invocation`. The `go` and `hold` skills therefore do not carry that flag. Claude loading `go` does not open the gate; only the prompt hook does. Loading `hold` closes it.
 
 **Close.** `hold.py close` deletes the file, using `CLAUDE_CODE_SESSION_ID`. It exits non-zero if the variable is unset.
 
@@ -64,20 +65,24 @@ stateDiagram-v2
 
 | Tool | Held |
 |---|---|
-| Edit, Write, NotebookEdit | Realpath outside the payload's `scratchpad_dir` when present, `/tmp`, `$TMPDIR` when set, and `~/.claude/projects/*/memory` |
-| Bash `git` | `push`; `commit`, `rebase`, `merge`, `cherry-pick`, `revert`, `reset`, `am`, and `pull` when the target work tree's HEAD is on a branch; `rebase` with a branch argument; `branch` with `-d`, `-D`, `-f`, `-m`, or `-C`; `checkout -B` and `switch -C`; `tag` with a name; `update-ref`; `stash` other than `list` and `show` |
+| Edit, Write, MultiEdit, NotebookEdit | Realpath outside the payload's `scratchpad_dir` when present, `/tmp`, `$TMPDIR` when set, and `~/.claude/projects/*/memory` |
+| Bash `git` | `push`; `commit`, `rebase`, `merge`, `cherry-pick`, `revert`, `reset`, `am`, and `pull` when the target work tree's HEAD is on a branch, or a rebase of a branch is in progress there; `rebase` with a branch argument; `branch` with a delete, force, or move flag; `checkout -B`, `switch -C`, and `worktree add -B`; `tag` with a name; `update-ref` |
 | Bash `gh` | `gh api` with a method other than GET, or with `-f`, `-F`, `--field`, `--raw-field`, or `--input` and no method; any other subcommand whose verb is not `view`, `list`, `status`, `diff`, `checks`, or `search` |
-| MCP | Everything not allowed below |
+| MCP | Every tool that is not a recognized read |
 
-The target work tree comes from a leading `cd <dir> &&` or `git -C <dir>`, and is followed through the command line, variables included. A small lexer respects quotes, drops comments, redirects, and heredoc bodies, and searches `$(...)`, backticks, `bash -c`, and `xargs`. Except for `push`, git commands in a throwaway repo, whose `.git` is itself in scratch, pass. `gh api graphql` queries pass and mutations are held.
+The allowlist overrides every row.
 
-**MCP allow rule.** Split the tool name into words. The first word that is a known read or write verb decides: `wp_get_post` is a read, `add_task_to_list` is a write. No known verb means held. A list in `hold_allow.txt`, one glob per line, overrides this and every other rule: a line matches the action named in the denial, such as `gh run watch`. It is seeded with the desktop app's own `ccd_turn` tools (its progress display calls `update_plan` and `wrap_up` every turn), the Claude Docs connector (including its UUID form), `set_session_title`, `start_session`, BigQuery `execute_sql_readonly`, and the Playwright navigation and inspection tools.
+The target work tree comes from the payload's `cwd`, `cd`, and `git -C`, followed through the command line, variables included. A `checkout` or `switch` earlier on the line counts as landing on a branch unless it detaches HEAD. A small lexer respects quotes, drops comments, redirects, and heredoc bodies, and searches `$(...)`, backticks, `bash -c`, `eval`, `find -exec`, and `xargs`. Except for `push`, git commands in a throwaway repo, whose `.git` is itself in scratch, pass. `gh api graphql` queries pass and mutations are held.
+
+**MCP reads.** Split the tool name into words. The first word that is a known read or write verb decides: `wp_get_post` is a read, `add_task_to_list` is a write. No known verb means held. A name that mixes a read and a write, such as `get_or_create_user`, passes.
+
+**Allowlist.** `claude/hooks/hold_allow.txt` holds one glob per line. A line matches the action named in the denial, whatever the tool: `mcp__playwright__browser_navigate`, `gh run watch`, or `Edit */docs/designs/*`. The last one lets `/spike-draft` write a design before `/go`; committing it is still held.
 
 **Deny message.** It names the action and tells Claude to list it as ready for `/go`, or to tell the user which open question it answers and propose the `hold_allow.txt` line, and not to reach it another way.
 
 **Durable record.** The gate writes no log file. A denial is a tool result in the session transcript, and Claude surfaces the wrong ones in chat, so nothing depends on the container's disk.
 
-**Failure.** The registered command is `[ -e ~/.claude/state/hold-off ] || ~/.claude/hooks/hold.py check || exit 2`. Exit 2 blocks the call, so a crash, a syntax error, or a missing file fails closed. Creating `hold-off` disables the gate; the user asks for it in chat when there is no terminal. A hook timeout does not block; accepted.
+**Failure.** The command registered in `claude/settings.json` exits 2 when `hold.py` fails, which blocks the call, so a crash, a syntax error, or a missing file fails closed. Creating `~/.claude/state/hold-off` disables the gate. A call that names that file passes even when `hold.py` crashes, so the user can ask for it in chat when there is no terminal. A hook timeout does not block; accepted.
 
 ## Alternatives Considered
 
@@ -94,6 +99,7 @@ The target work tree comes from a leading `cd <dir> &&` or `git -C <dir>`, and i
 
 *   Claude closing the gate at a new topic is a judgement call. A missed close leaves the gate open; `/hold` closes it.
 *   An unattended session that is not a run session, such as a scheduled task, stays held. A line `/go` in its stored prompt opens the gate.
+*   `hold.py close` needs `CLAUDE_CODE_SESSION_ID`. It is confirmed in cloud sessions and not on the desktop app; `/hold` does not depend on it.
 *   The harness facts this relies on (raw `prompt` text, subagents sharing `session_id` and `transcript_path`) are recorded in `claude/skills/cloud-environments/references/gotchas.md`.
 
 *Drafted with EGM*

@@ -44,6 +44,7 @@ WRITE_VERBS = frozenset(
 GH_READ_VERBS = frozenset("view list status diff checks search".split())
 GH_READ_GROUPS = frozenset("status search help version completion".split())
 
+CLONE_VALUE_FLAGS = frozenset("--depth -b --branch -o --origin -c --config -j --jobs --filter --reference".split())
 BRANCH_MOVERS = frozenset("commit rebase merge cherry-pick revert reset am pull".split())
 TAG_LIST_FLAGS = ("-l", "--list", "--contains", "--no-contains", "--points-at", "--merged", "--no-merged", "-v")
 REBASE_VALUE_FLAGS = frozenset(("--onto", "-x", "--exec", "-s", "--strategy", "-X", "--strategy-option"))
@@ -104,11 +105,11 @@ def is_scratch(path: str, payload: dict) -> bool:
 def held_edit(payload: dict) -> str | None:
     tool_input = payload.get("tool_input") or {}
     raw = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
-    path = os.path.join(payload.get("cwd") or "/", os.path.expanduser(raw))
+    path = os.path.realpath(os.path.join(payload.get("cwd") or "/", os.path.expanduser(raw)))
     projects = os.path.realpath(Path.home() / ".claude" / "projects")
-    if is_scratch(path, payload) or re.match(re.escape(projects) + r"/[^/]+/memory/", os.path.realpath(path)):
+    if is_scratch(path, payload) or re.match(re.escape(projects) + r"/[^/]+/memory/", path):
         return None
-    return f"Edit {raw}"
+    return f"Edit {path}"
 
 
 def held_mcp(tool_name: str) -> str | None:
@@ -272,9 +273,7 @@ class Shell:
                 words.append(text)
                 continue
             if kind == "substitution":
-                here = self.cwd
-                label = self.held(text)
-                self.change_directory(here)
+                label = self.held_in_subshell(text)
             else:
                 label = self.held_segment(words)
                 words = []
@@ -285,6 +284,12 @@ class Shell:
             if label:
                 return label
         return None
+
+    def held_in_subshell(self, command: str) -> str | None:
+        here = self.cwd
+        label = self.held(command)
+        self.change_directory(here)
+        return label
 
     def held_segment(self, words: list[str]) -> str | None:
         while words:
@@ -308,7 +313,7 @@ class Shell:
         elif name in ("bash", "sh", "zsh"):
             script = next((i for i, a in enumerate(args) if re.fullmatch(r"-[a-z]*c", a)), None)
             if script is not None and script + 1 < len(args):
-                return self.held(args[script + 1])
+                return self.held_in_subshell(args[script + 1])
         elif name == "find":
             action = next((i for i, a in enumerate(args) if a in ("-exec", "-execdir")), None)
             return None if action is None else self.held_segment(args[action + 1:])
@@ -345,8 +350,6 @@ class Shell:
             held = "C" in letters or "--force-create" in flags
         elif verb == "tag":
             held = bool(names) and not any(a.split("=")[0] in TAG_LIST_FLAGS or a.startswith("-n") for a in args)
-        elif verb == "stash":
-            held = names[:1] not in (["list"], ["show"])
         else:
             held = verb == "update-ref"
         return f"git {verb}" if held and not self.is_scratch_repo(directory) else None
@@ -358,14 +361,17 @@ class Shell:
         if verb == "init":
             self.new_repos.append(self.path(names[-1], directory) if names else directory)
         elif verb == "clone" and names:
+            names = positionals(args, CLONE_VALUE_FLAGS)
             self.new_repos.append(self.path(names[1] if len(names) > 1 else Path(names[0]).stem, directory))
         elif verb == "worktree" and names[:1] == ["add"] and len(names) > 1 and not letters & set("bB"):
             # Without --detach, git still detaches when the start point is a remote branch.
             if detaches or (len(names) > 2 and git_output(directory, "show-ref", "--verify", f"refs/remotes/{names[2]}")):
                 self.new_detached.append(self.path(names[1], directory))
-        elif verb == "switch" or (verb == "checkout" and "--" not in args):
-            is_branch = names and git_output(directory, "show-ref", "--verify", f"refs/heads/{names[0]}")
-            if not detaches and (is_branch or letters & set("bBcC")):
+        elif verb == "switch" or (verb == "checkout" and not {"--", "--ours", "--theirs"} & set(args)):
+            # None when git cannot resolve the name: it then creates a branch from the remote's.
+            ref = git_output(directory, "rev-parse", "--symbolic-full-name", names[0]) if names else None
+            is_branch = ref is None or ref.startswith("refs/heads/") or letters & set("bBcCt")
+            if is_branch and not detaches:
                 self.switched.add(directory)
 
     def on_branch(self, directory: str) -> bool:
@@ -373,7 +379,14 @@ class Shell:
             return True
         if not os.path.isdir(directory):
             return not self.is_under(directory, self.new_detached)
-        return git_output(directory, "symbolic-ref", "--quiet", "HEAD") is not None
+        if git_output(directory, "symbolic-ref", "--quiet", "HEAD") is not None:
+            return True
+        # HEAD is detached during a rebase, but finishing it moves the branch named here.
+        for state in ("rebase-merge", "rebase-apply"):
+            head_name = Path(directory, git_output(directory, "rev-parse", "--git-path", f"{state}/head-name") or "")
+            if head_name.is_file() and head_name.read_text().startswith("refs/heads/"):
+                return True
+        return False
 
     def is_under(self, directory: str, parents: list[str]) -> bool:
         return is_scratch(directory, self.payload) and any(

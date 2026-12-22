@@ -86,7 +86,6 @@ def test_typed_command(prompt, expected):
     ("git worktree add ../scratch/new feature && cd ../scratch/new && git commit -m x", "git commit"),
     ("git branch -D old", "git branch"),
     ("git tag v1", "git tag"),
-    ("git stash", "git stash"),
     ("git update-ref refs/heads/x HEAD", "git update-ref"),
     ("gh pr merge 49 --squash", "gh pr merge"),
     ("gh -R o/r pr create --title x", "gh pr create"),
@@ -110,6 +109,10 @@ def test_typed_command(prompt, expected):
     ("cd ../scratch/throwaway && ls && cd - && git commit -m x", "git commit"),
     ("cd ../scratch/probe && git checkout other && git rebase feature", "git rebase"),
     ("cd ../scratch/probe && git switch other && git commit -m x", "git commit"),
+    ("cd ../scratch/probe && git checkout - && git commit -m x", "git commit"),
+    ("cd ../scratch/probe && git checkout remoteonly && git commit -m x", "git commit"),
+    ("cd ../scratch/probe && git checkout -t origin/remoteonly && git commit -m x", "git commit"),
+    ("bash -c 'cd ../scratch/throwaway && git status'; git commit -m x", "git commit"),
     ("git checkout -B other", "git checkout"),
     ("git switch -C other", "git switch"),
     ("git branch -C a b", "git branch"),
@@ -127,7 +130,14 @@ def test_bash_held(world, command, label):
     "git merge-base HEAD origin/main",
     "git branch -avv",
     "git tag --list 'v*'",
-    "git stash list",
+    "git stash",
+    "git restore .",
+    "git clean -fdx",
+    "git checkout -- a.txt",
+    "git fetch origin feature:feature",
+    "cd ../scratch/probe && git checkout HEAD~0 && git commit -m x",
+    "cd ../scratch/probe && git checkout --theirs a.txt && git add a.txt && git commit -m x",
+    "git clone --depth 1 https://example.com/r.git ../scratch/c && cd ../scratch/c && git commit -m x",
     "git push --dry-run",
     "cd ../scratch/probe && git rebase feature",
     "git -C ../scratch/probe rebase --onto feature HEAD~1",
@@ -196,7 +206,9 @@ def test_edits(world):
     def edit(path, tool="Write", key="file_path"):
         return hold.classify({"tool_name": tool, "tool_input": {key: str(path)}, "cwd": str(world / "repo")})
 
-    assert edit("a.txt") == "Edit a.txt"
+    assert edit("a.txt") == f"Edit {os.path.realpath(world / 'repo/a.txt')}"
+    assert edit("docs/designs/design_draft.md") is None
+    assert edit("docs/designs/../../a.txt")
     assert edit(world / "repo/n.ipynb", "NotebookEdit", "notebook_path")
     assert edit(world / "scratch/a.txt") is None
     assert edit(world / "scratch/../repo/a.txt")
@@ -210,8 +222,25 @@ def test_edits(world):
 
 
 def test_mktemp_repo(world, monkeypatch):
-    monkeypatch.undo()
+    monkeypatch.setattr(hold, "MKTEMP", str(world / "scratch/mktemp"))
     assert bash(world, "D=$(mktemp -d) && cd $D && git init -q && git commit --allow-empty -m x") is None
+
+
+@pytest.mark.parametrize("backend", ["merge", "apply"])
+def test_rebase_in_progress(world, backend):
+    repo, probe = world / "repo", world / "scratch/probe"
+    for branch in ("left", "right"):
+        git(repo, "switch", "-c", branch, "feature")
+        (repo / "a.txt").write_text(branch)
+        git(repo, "add", "a.txt")
+        git(repo, "commit", "-m", branch)
+    git(probe, "checkout", "--detach", "right")
+    for directory in (repo, probe):
+        with pytest.raises(subprocess.CalledProcessError):
+            git(directory, "rebase", f"--{backend}", "left")
+    assert bash(world, "git add a.txt && git rebase --continue") == "git rebase"
+    assert bash(world, "git commit -am resolved") == "git commit"
+    assert bash(world, "git rebase --abort", "scratch/probe") is None
 
 
 def test_worktree_on_remote_branch_is_detached(world):
@@ -305,6 +334,8 @@ def test_failure_blocks_and_hold_off_disables(session):
     hooks = session.home / ".claude/hooks"
     hooks.unlink()
     assert session.push().returncode == 2
+    turn_off = "mkdir -p ~/.claude/state && touch ~/.claude/state/hold-off"
+    assert session.push(tool_input={"command": turn_off}).returncode == 0
     (session.home / ".claude/state").mkdir()
     (session.home / ".claude/state/hold-off").touch()
     assert session.push().returncode == 0
