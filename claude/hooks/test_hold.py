@@ -324,6 +324,16 @@ def test_run_and_tangent_sessions_are_exempt(session):
         assert not session.is_held(agent_id="a1", agent_type="general-purpose")
 
 
+def test_exemption_ignores_reminders_ahead_of_the_prompt(session):
+    reminder = "<system-reminder>\nThis is a git worktree.\n</system-reminder>\n"
+    session.starts_with(reminder * 2 + "\nYou are a tangent session. Your only task is below")
+    assert not session.is_held()
+    session.starts_with(reminder + "What does 'You are a tangent session' mean?")
+    assert session.is_held()
+    session.starts_with("Hi <system-reminder>x</system-reminder>You are a tangent session")
+    assert session.is_held()
+
+
 def test_scheduled_sessions_are_exempt(session):
     assert session.is_held()
     session.entrypoint = "remote_trigger"

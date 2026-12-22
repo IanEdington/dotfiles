@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 # Copied from run-init/files/hooks/run-guard.mjs; that file is JavaScript and
@@ -18,6 +19,9 @@ ROLE_MARKS = (
 )
 # The brief that skills/tangent/SKILL.md gives a tangent session.
 TANGENT_MARK = "You are a tangent session"
+
+# The desktop app puts these ahead of the prompt, for example in a git worktree.
+LEADING_REMINDERS = re.compile(r"(?:\s*<system-reminder>.*?</system-reminder>)+", re.S)
 
 # The first prompt sits near the start; reading the whole transcript on every call is too slow.
 HEAD_BYTES = 256 * 1024
@@ -47,10 +51,15 @@ def message_text(message: dict) -> str:
     )
 
 
+def strip_reminders(text: str) -> str:
+    found = LEADING_REMINDERS.match(text)
+    return text[found.end():].strip() if found else text.strip()
+
+
 def first_prompt(lines: list[str]) -> str:
     for record in records(lines):
         if record.get("type") == "user" and not record.get("isMeta"):
-            text = message_text(record.get("message", {})).strip()
+            text = strip_reminders(message_text(record.get("message", {})))
             if text:
                 return text
     return ""

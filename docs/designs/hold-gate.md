@@ -59,7 +59,7 @@ stateDiagram-v2
 **Gate.** `hold.py check` on PreToolUse:
 
 1.  State file present: allow.
-2.  The transcript's first prompt starts with a run role mark or `You are a tangent session`: allow. A subagent's payload carries its parent's `session_id` and `transcript_path`, so steps 1 and 2 cover subagents.
+2.  The transcript's first prompt starts with a run role mark or `You are a tangent session`, after any `<system-reminder>` blocks the app puts first: allow. A subagent's payload carries its parent's `session_id` and `transcript_path`, so steps 1 and 2 cover subagents.
 3.  `CLAUDE_CODE_ENTRYPOINT` is `remote_trigger`, which means a scheduled task started the session: allow.
 4.  Classify. Held: deny.
 
