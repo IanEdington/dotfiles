@@ -24,13 +24,6 @@ from session_roles import ROLE_MARKS, TANGENT_MARK, first_prompt, head_lines
 
 ALLOW_FILE = Path(__file__).with_name("hold_allow.txt")
 
-# Text delivered inside a prompt that the user did not type.
-DELIVERED = re.compile(
-    r"<(agent-message|task-notification|pasted_content|system-reminder|wake|event|webhook-payload|"
-    r"child-session-event)\b[^>]*>.*?</\1\b[^>]*>",
-    re.S,
-)
-
 READ_VERBS = frozenset(
     "get list search read fetch find count describe discover query lookup diff validate audit guide view "
     "download filter whoami".split()
@@ -70,10 +63,9 @@ def state_file(session_id: str) -> Path:
 
 
 def typed_command(prompt: str) -> str | None:
-    """The last /go or /hold the user typed on its own line, wherever it sits: a quoted reply puts it last."""
-    prompt = DELIVERED.sub("", prompt)
-    found = re.findall(r"^[ \t]*(?:<command-name>)?/(go|hold)(?:</command-name>|[ \t].*)?[ \t\r]*$", prompt, flags=re.M)
-    return found[-1] if found else None
+    """/go or /hold at the start of the prompt, the only place where the harness loads the skill."""
+    found = re.match(r"\s*/(go|hold)(?!\S)", prompt)
+    return found[1] if found else None
 
 
 def on_prompt(payload: dict) -> None:

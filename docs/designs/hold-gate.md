@@ -49,9 +49,9 @@ stateDiagram-v2
 
 **State.** The file `~/.claude/session-env/<session_id>/hold`. Present means open.
 
-**Prompt hook.** `hold.py prompt` on UserPromptSubmit: a line that is `/go`, alone or with arguments, creates the file; `/hold` deletes it. The line can sit anywhere in the prompt, because a reply that quotes Claude puts the command last. `<agent-message>`, `<task-notification>`, `<system-reminder>`, `<wake>`, `<event>`, `<webhook-payload>`, `<child-session-event>`, and `<pasted_content>` blocks and `>` quotes are ignored: the user did not type them.
+**Prompt hook.** `hold.py prompt` on UserPromptSubmit: a prompt that starts with `/go` creates the file; one that starts with `/hold` deletes it. The harness loads a skill from a slash command only at the start of a prompt, so the gate never opens without the `/go` skill's steps. Anywhere else, `/go` does nothing, and the next held action is denied.
 
-**Skill loading.** The harness expands a slash command only at the start of a prompt, and the `go` skill carries `disable-model-invocation`, so Claude cannot load it. A `/go` below a quote opens the gate without loading the skill's steps; the user puts `/go` first to get both.
+**Skill loading.** The `go` skill carries `disable-model-invocation`, so Claude cannot load it. The `hold` skill does not: loading it closes the gate, which is safe.
 
 **Close.** `hold.py close` deletes the file, using `CLAUDE_CODE_SESSION_ID`. It exits non-zero if the variable is unset.
 
@@ -98,7 +98,7 @@ The target work tree comes from the payload's `cwd`, `cd`, and `git -C`, followe
 ## Known Limits
 
 *   Claude closing the gate at a new topic is a judgement call. A missed close leaves the gate open; `/hold` closes it.
-*   An unattended session that is not a run session, such as a scheduled task, stays held. A line `/go` in its stored prompt opens the gate.
+*   An unattended session that is not a run session, such as a scheduled task, stays held. A stored prompt that starts with `/go` opens the gate.
 *   `hold.py close` needs `CLAUDE_CODE_SESSION_ID`. It is confirmed in cloud sessions and not on the desktop app; `/hold` does not depend on it.
 *   The harness facts this relies on (raw `prompt` text, subagents sharing `session_id` and `transcript_path`) are recorded in `claude/skills/cloud-environments/references/gotchas.md`.
 

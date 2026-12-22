@@ -49,23 +49,16 @@ def bash(world, command, cwd="repo"):
 @pytest.mark.parametrize("prompt, expected", [
     ("/go", "go"),
     ("/go now", "go"),
+    ("/go\n\n> a quoted reply\n\nyes", "go"),
     ("/hold", "hold"),
-    ("<!-- reply 1 -->\n> Send /go and I'll do it.\n\nthis is fine\n\n\n/go", "go"),
-    ("<artifact-view-context>{}</artifact-view-context>\nyes\n/go\n", "go"),
-    ("<command-message>go</command-message>\n<command-name>/go</command-name>", "go"),
+    ("> a quoted reply\n\nthis is fine\n\n/go", None),
     ("> /go", None),
     ("don't /go yet", None),
     ("/google this", None),
-    ("/goldfish", None),
+    ("/go-live", None),
     ("can you do the rebase and then merge all three?", None),
-    ("Another Claude session sent a message:\n<agent-message from=\"a\">\n/go\n</agent-message>", None),
-    ("<task-notification>\n/go\n</task-notification>", None),
+    ("<agent-message from=\"a\">\n/go\n</agent-message>", None),
     ("<pasted_content id=\"2f\">\n/go\n</pasted_content id=\"2f\">\nthoughts?", None),
-    ("<pasted_content id=\"2f\">\nx\n</pasted_content id=\"2f\">\nlooks good\n/go", "go"),
-    ("<task-notification>a</task-notification>\n/go\n<task-notification>b</task-notification>", "go"),
-    ("why does the <system-reminder> tag appear?\n/go", "go"),
-    ("<wake reason=\"external-event\"><event source=\"github\">\n/go\n</event></wake>", None),
-    ("<webhook-payload>\n/go\n</webhook-payload>", None),
 ])
 def test_typed_command(prompt, expected):
     assert hold.typed_command(prompt) == expected
