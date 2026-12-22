@@ -13,7 +13,7 @@ Until `/go`, the session holds every action with side effects (CLAUDE.md, "Hold 
 3. **End the spike**, if one is running: spike rules stop here, and the repo's own rules (CLAUDE.md, branch and PR conventions) govern.
 4. **Record**, only if a memory doc exists: write the goal and framing to it.
 5. **Plan.** State in one short message what will change (files, repos, external actions) and which acceptance criteria each change serves. Proceed without waiting unless a change is a one-way door the user has not confirmed.
-6. **Build.** Build from the plan, never from probe output or other work done before `/go`. New work starts on a new branch from the default branch; work on an existing PR stays on its branch. Apply every decision to every file it affects.
+6. **Build.** Build from the plan and any design drafted for it, never from probe output or code written before `/go`. New work starts on a new branch from the default branch; work on an existing PR stays on its branch. Apply every decision to every file it affects.
 7. **Review.** When no human reviews before deploy, when the session wrote its own tests or fakes, or when the change touches PII, money, or deletion, spawn an Opus review subagent on the diff. Tests written in the session share its assumptions, so only a reader without the session's reasoning catches what both got wrong. Give it:
     - the changed files;
     - the source of any library the code depends on, so it checks behaviour instead of recalling it;

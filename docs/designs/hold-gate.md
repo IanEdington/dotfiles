@@ -76,7 +76,7 @@ The target work tree comes from the payload's `cwd`, `cd`, and `git -C`, followe
 
 **MCP reads.** Split the tool name into words. The first word that is a known read or write verb decides: `wp_get_post` is a read, `add_task_to_list` is a write. No known verb means held. A name that mixes a read and a write, such as `get_or_create_user`, passes.
 
-**Allowlist.** `claude/hooks/hold_allow.txt` holds one glob per line. A line matches the action named in the denial, whatever the tool: `mcp__playwright__browser_navigate`, `gh run watch`, or `Edit */docs/designs/*`. The last one lets `/spike-draft` write a design before `/go`; committing it is still held.
+**Allowlist.** `claude/hooks/hold_allow.txt` holds one glob per line. A line matches the action named in the denial, whatever the tool: `mcp__playwright__browser_navigate`, `gh run watch`, or `Edit */docs/designs/*`. The last one lets `/spike-draft` write a design before `/go`; committing it is still held. The list itself is editable before `/go`, so a line the user approves works right away; in a cloud session it lasts only as long as the container unless it reaches `main`.
 
 **Deny message.** It names the action and tells Claude to list it as ready for `/go`, or to tell the user which open question it answers and propose the `hold_allow.txt` line, and not to reach it another way.
 
@@ -97,6 +97,7 @@ The target work tree comes from the payload's `cwd`, `cd`, and `git -C`, followe
 
 ## Known Limits
 
+*   Of the shell commands, only `git` and `gh` are checked. `ssh`, `kubectl`, `docker push`, and other commands that change remote systems pass, and unlike a wrong denial, nothing surfaces them.
 *   Claude closing the gate at a new topic is a judgement call. A missed close leaves the gate open; `/hold` closes it.
 *   An unattended session that is not a run session, such as a scheduled task, stays held. A stored prompt that starts with `/go` opens the gate.
 *   `hold.py close` needs `CLAUDE_CODE_SESSION_ID`. It is confirmed in cloud sessions and not on the desktop app; `/hold` does not depend on it.

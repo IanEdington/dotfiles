@@ -5,6 +5,9 @@
 # Design drafts, in any repo
 Edit */docs/designs/*
 
+# This list, so that a line the user approves works right away
+Edit */hooks/hold_allow.txt
+
 # The desktop app's progress display, called every turn
 mcp__ccd_turn__*
 mcp__ccd_view__*

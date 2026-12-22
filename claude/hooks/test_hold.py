@@ -212,6 +212,7 @@ def test_edits(world):
     (world / "home/.claude").symlink_to(world / "repo")
     assert edit("~/.claude/projects/p/memory/MEMORY.md") is None
     assert edit("~/.claude/settings.json")
+    assert edit("~/.claude/hooks/hold_allow.txt") is None
 
 
 def test_mktemp_repo(world, monkeypatch):
