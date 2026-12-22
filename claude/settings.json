@@ -81,6 +81,15 @@
         ]
       },
       {
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -e ~/.claude/state/hold-off ] || ~/.claude/hooks/hold.py check || exit 2"
+          }
+        ]
+      },
+      {
         "matcher": "Bash",
         "hooks": [
           {
@@ -174,6 +183,10 @@
           {
             "type": "command",
             "command": "~/.claude/hooks/context-usage-warning.py"
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/hold.py prompt"
           },
           {
             "type": "command",

@@ -1,0 +1,99 @@
+# Hold gate until /go
+
+*   **Author:** Ian Edington
+*   **Status:** Implemented
+*   **Date:** 2026-12-22
+
+## Overview
+
+A hook, `claude/hooks/hold.py`, denies side-effecting tool calls in interactive Claude Code sessions until the user types `/go`. When a call is denied, Claude either lists it as ready for `/go` or tells the user it belongs in pre-`/go` research, and the user decides whether to add it to the allowlist. The gate starts strict and is loosened by use.
+
+## The Problem
+
+A prose rule alone does not hold. On 2026-12-21, before any `/go`, a session read the user's answer to its own question as authorization, rebased three branches, and amended a commit. An agent that believes it is authorized reads every rule as satisfied, so the check has to sit outside the agent's reading.
+
+## Goals
+
+*   Before `/go`, no push, no `gh` write, no change to a named branch, no edit outside scratch paths, and no MCP call that is neither a recognized read nor on the allowlist.
+*   Exploration continues: reads, scratch files, and trial rebases in detached scratch worktrees pass.
+*   Every wrong denial reaches the user with a proposed allowlist entry.
+*   Run sessions and tangent sessions are never gated.
+*   No work done before `/go` is reused in the build.
+
+## Non-Goals
+
+*   Stopping deliberate workarounds. The gate prevents mistakes.
+*   Catching file writes made through shell commands, or `curl` writes.
+
+## Critical User Journeys (CUJs)
+
+| CUJ | Given | When | Then |
+|---|---|---|---|
+| 1. An answer is not a go | Gate closed | User answers "can you do the rebase and then merge all three?"; Claude runs `git rebase` on a branch | Denied; Claude replies "ready for `/go`" |
+| 2. A probe | Gate closed | Claude rebases in a detached worktree under scratch | Allowed; the conflict is reported, not resolved |
+| 3. A wrong denial | Gate closed | A read-only MCP tool is denied | Claude names the tool and why research needs it, labelled for a one-character answer |
+| 4. `/go` with open items | Items open | User types `/go` | The gate opens; the `/go` skill runs `hold.py close`, lists the items, and stops |
+| 5. Feedback in chat | Gate open after a build | User gives PR feedback in chat | Still open; it closes on `/hold` or when Claude closes it at a new topic |
+| 6. A run session | First prompt has a role mark | The session or its subagent pushes | Allowed |
+
+## Technical Plan (Architecture)
+
+```mermaid
+stateDiagram-v2
+  [*] --> closed
+  closed --> open: user types /go
+  open --> closed: user types /hold
+  open --> closed: Claude runs hold.py close
+```
+
+**State.** The file `~/.claude/session-env/<session_id>/hold`. Present means open.
+
+**Prompt hook.** `hold.py prompt` on UserPromptSubmit: a line that is `/go`, alone or with arguments, creates the file; `/hold` deletes it. The line can sit anywhere in the prompt, because a reply that quotes Claude puts the command last. `<agent-message>`, `<task-notification>`, `<system-reminder>`, `<wake>`, `<webhook-payload>`, and `<pasted_content>` blocks and `>` quotes are ignored: the user did not type them.
+
+**Skill loading.** The harness expands a slash command only at the start of a prompt. For a `/go` below a quote, Claude loads the skill with the Skill tool, which refuses skills marked `disable-model-invocation`. The `go` and `hold` skills therefore do not carry that flag. Claude loading the skill does not open the gate; only the prompt hook does.
+
+**Close.** `hold.py close` deletes the file, using `CLAUDE_CODE_SESSION_ID`. It exits non-zero if the variable is unset.
+
+**Gate.** `hold.py check` on PreToolUse:
+
+1.  State file present: allow.
+2.  The transcript's first prompt starts with a run role mark or `You are a tangent session`: allow. A subagent's payload carries its parent's `session_id` and `transcript_path`, so steps 1 and 2 cover subagents.
+3.  Classify. Held: deny.
+
+**What is held.**
+
+| Tool | Held |
+|---|---|
+| Edit, Write, NotebookEdit | Realpath outside the payload's `scratchpad_dir` when present, `/tmp`, `$TMPDIR` when set, and `~/.claude/projects/*/memory` |
+| Bash `git` | `push`; `commit`, `rebase`, `merge`, `cherry-pick`, `revert`, `reset`, `am`, and `pull` when the target work tree's HEAD is on a branch; `rebase` with a branch argument; `branch` with `-d`, `-D`, `-f`, `-m`, or `-C`; `checkout -B` and `switch -C`; `tag` with a name; `update-ref`; `stash` other than `list` and `show` |
+| Bash `gh` | `gh api` with a method other than GET, or with `-f`, `-F`, `--field`, `--raw-field`, or `--input` and no method; any other subcommand whose verb is not `view`, `list`, `status`, `diff`, `checks`, or `search` |
+| MCP | Everything not allowed below |
+
+The target work tree comes from a leading `cd <dir> &&` or `git -C <dir>`, and is followed through the command line, variables included. A small lexer respects quotes, drops comments, redirects, and heredoc bodies, and searches `$(...)`, backticks, `bash -c`, and `xargs`. Except for `push`, git commands in a throwaway repo, whose `.git` is itself in scratch, pass. `gh api graphql` queries pass and mutations are held.
+
+**MCP allow rule.** Split the tool name into words. The first word that is a known read or write verb decides: `wp_get_post` is a read, `add_task_to_list` is a write. No known verb means held. A list in `hold_allow.txt`, one glob per line, overrides this and every other rule: a line matches the action named in the denial, such as `gh run watch`. It is seeded with the desktop app's own `ccd_turn` tools (its progress display calls `update_plan` and `wrap_up` every turn), the Claude Docs connector (including its UUID form), `set_session_title`, `start_session`, BigQuery `execute_sql_readonly`, and the Playwright navigation and inspection tools.
+
+**Deny message.** It names the action and tells Claude to list it as ready for `/go`, or to tell the user which open question it answers and propose the `hold_allow.txt` line, and not to reach it another way.
+
+**Durable record.** The gate writes no log file. A denial is a tool result in the session transcript, and Claude surfaces the wrong ones in chat, so nothing depends on the container's disk.
+
+**Failure.** The registered command is `[ -e ~/.claude/state/hold-off ] || ~/.claude/hooks/hold.py check || exit 2`. Exit 2 blocks the call, so a crash, a syntax error, or a missing file fails closed. Creating `hold-off` disables the gate; the user asks for it in chat when there is no terminal. A hook timeout does not block; accepted.
+
+## Alternatives Considered
+
+| Alternative | Why not |
+|---|---|
+| Reword the prose rule | Rejected by author: the rule already named this case and failed |
+| Three states, with the `/go` skill opening the gate after readiness | Rejected by author: more parts, and the review found two ways it breaks |
+| Hold MCP tools by write-verb name | Rejected by author: a missed name is silent, a wrong denial is visible and cheap to open |
+| Log-only first phase | Rejected by author: nothing surfaces to the user, and cloud logs are lost with the container |
+| Read the transcript instead of a state file | Rejected by Claude: its advantage is tamper resistance, which is out of scope |
+| Built-in plan mode | Rejected by author: not part of how the author works |
+
+## Known Limits
+
+*   Claude closing the gate at a new topic is a judgement call. A missed close leaves the gate open; `/hold` closes it.
+*   An unattended session that is not a run session, such as a scheduled task, stays held. A line `/go` in its stored prompt opens the gate.
+*   The harness facts this relies on (raw `prompt` text, subagents sharing `session_id` and `transcript_path`) are recorded in `claude/skills/cloud-environments/references/gotchas.md`.
+
+*Drafted with EGM*

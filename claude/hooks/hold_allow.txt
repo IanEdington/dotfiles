@@ -1,0 +1,38 @@
+# Actions hold.py lets through before /go, one glob per line. A line matches the
+# action named in a denial: an MCP tool name, `git <verb>`, `gh <group> <verb>`,
+# or `Edit <path>`.
+
+# The desktop app's progress display, called every turn
+mcp__ccd_turn__*
+mcp__ccd_view__*
+mcp__ccd_session__mark_chapter
+
+# Claude Docs: the session memory doc and review docs. The connector can register under a UUID.
+mcp__*Claude_Docs__*
+mcp__????????-????-????-????-????????????__batch
+mcp__????????-????-????-????-????????????__create
+mcp__????????-????-????-????-????????????__update
+mcp__????????-????-????-????-????????????__delete
+
+# /tangent and update-title act before /go by design
+mcp__*__start_session
+mcp__*__set_session_title
+
+# Reads whose names carry no read verb
+mcp__*__execute_sql_readonly
+mcp__*__clickup_resolve_assignees
+mcp__*__resolve_project_session
+mcp__playwright__browser_navigate
+mcp__playwright__browser_navigate_back
+mcp__playwright__browser_snapshot
+mcp__playwright__browser_take_screenshot
+mcp__playwright__browser_console_messages
+mcp__playwright__browser_network_request*
+mcp__playwright__browser_tabs
+mcp__playwright__browser_wait_for
+mcp__playwright__browser_resize
+mcp__playwright__browser_close
+gh repo clone
+gh release download
+gh run download
+gh run watch
