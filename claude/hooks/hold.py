@@ -448,6 +448,9 @@ def is_allowed(label: str) -> bool:
 
 
 def is_exempt_session(payload: dict) -> bool:
+    # A scheduled task started this session, so nobody is there to type /go.
+    if os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "remote_trigger":
+        return True
     # A subagent's payload carries its parent's transcript_path, so it inherits the parent's exemption.
     transcript = Path(payload.get("transcript_path") or "/nonexistent")
     return transcript.is_file() and first_prompt(head_lines(transcript)).startswith((*ROLE_MARKS, TANGENT_MARK))

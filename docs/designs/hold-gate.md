@@ -17,7 +17,7 @@ A prose rule alone does not hold. On 2026-12-21, before any `/go`, a session rea
 *   Before `/go`, no push, no `gh` write, no change to a named branch, no file edit outside scratch paths and `docs/designs/`, and no MCP call that is neither a recognized read nor on the allowlist.
 *   Exploration continues: reads, scratch files, design drafts, and trial rebases in detached scratch worktrees pass.
 *   Every wrong denial reaches the user with a proposed allowlist entry.
-*   Run sessions and tangent sessions are never gated.
+*   Run, tangent, and scheduled sessions are never gated.
 *   No work done before `/go` is reused in the build.
 
 ## Non-Goals
@@ -35,7 +35,8 @@ A prose rule alone does not hold. On 2026-12-21, before any `/go`, a session rea
 | 3. A wrong denial | Gate closed | A read-only MCP tool is denied | Claude names the tool and why research needs it, labelled for a one-character answer |
 | 4. `/go` with open items | Items open | User types `/go` | The gate opens; the `/go` skill runs `hold.py close`, lists the items, and stops |
 | 5. Feedback in chat | Gate open after a build | User gives PR feedback in chat | Still open; it closes on `/hold` or when Claude closes it at a new topic |
-| 6. A run session | First prompt has a role mark | The session or its subagent pushes | Allowed |
+| 6. A scheduled session | A scheduled task started the session | The session commits and opens a PR | Allowed |
+| 7. A run session | First prompt has a role mark | The session or its subagent pushes | Allowed |
 
 ## Technical Plan (Architecture)
 
@@ -59,7 +60,8 @@ stateDiagram-v2
 
 1.  State file present: allow.
 2.  The transcript's first prompt starts with a run role mark or `You are a tangent session`: allow. A subagent's payload carries its parent's `session_id` and `transcript_path`, so steps 1 and 2 cover subagents.
-3.  Classify. Held: deny.
+3.  `CLAUDE_CODE_ENTRYPOINT` is `remote_trigger`, which means a scheduled task started the session: allow.
+4.  Classify. Held: deny.
 
 **What is held.**
 
@@ -99,7 +101,7 @@ The target work tree comes from the payload's `cwd`, `cd`, and `git -C`, followe
 
 *   Of the shell commands, only `git` and `gh` are checked. `ssh`, `kubectl`, `docker push`, and other commands that change remote systems pass, and unlike a wrong denial, nothing surfaces them.
 *   Claude closing the gate at a new topic is a judgement call. A missed close leaves the gate open; `/hold` closes it.
-*   An unattended session that is not a run session, such as a scheduled task, stays held. A stored prompt that starts with `/go` opens the gate.
+*   A scheduled session stays exempt after the user joins it. An unattended session started another way, such as `claude -p`, stays held unless its prompt starts with `/go`.
 *   `hold.py close` needs `CLAUDE_CODE_SESSION_ID`. It is confirmed in cloud sessions and not on the desktop app; `/hold` does not depend on it.
 *   The harness facts this relies on (raw `prompt` text, subagents sharing `session_id` and `transcript_path`) are recorded in `claude/skills/cloud-environments/references/gotchas.md`.
 

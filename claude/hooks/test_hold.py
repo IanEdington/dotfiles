@@ -262,6 +262,7 @@ class Session:
 
     def __init__(self, home: Path):
         self.home = home
+        self.entrypoint = "remote_desktop"
         (home / ".claude").mkdir()
         (home / ".claude/hooks").symlink_to(HOOK.parent)
         self.transcript = home / "transcript.jsonl"
@@ -271,7 +272,8 @@ class Session:
         self.transcript.write_text(json.dumps({"type": "user", "message": {"content": prompt}}) + "\n")
 
     def run(self, command, payload=None):
-        env = {**os.environ, "HOME": str(self.home), "CLAUDE_CODE_SESSION_ID": SESSION}
+        env = {**os.environ, "HOME": str(self.home), "CLAUDE_CODE_SESSION_ID": SESSION,
+               "CLAUDE_CODE_ENTRYPOINT": self.entrypoint}
         return subprocess.run(["bash", "-c", command], input=json.dumps(payload or {}), env=env,
                               capture_output=True, text=True)
 
@@ -320,6 +322,12 @@ def test_run_and_tangent_sessions_are_exempt(session):
         session.starts_with(prompt)
         assert not session.is_held()
         assert not session.is_held(agent_id="a1", agent_type="general-purpose")
+
+
+def test_scheduled_sessions_are_exempt(session):
+    assert session.is_held()
+    session.entrypoint = "remote_trigger"
+    assert not session.is_held()
 
 
 def test_failure_blocks_and_hold_off_disables(session):
