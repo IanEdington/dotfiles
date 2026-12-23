@@ -40,9 +40,9 @@ Sessions assume the opposite: that each reply is read in full and answered point
 
 ## Non-Goals
 
-*   **A memory doc in every session.** Only `/spike` and the 250k-token hook create one.
+*   **A memory doc in every session.** Only `/spike` and the 200k-token hook create one.
 *   **A classifier that exempts autonomous sessions from the hold.** Added only if run sessions are observed stalling (see Verification).
-*   **PreCompact or PostToolUse triggers.** Both observed compactions were manual, so a long autonomous turn passing 250k without a prompt is unproven.
+*   **A PostToolUse trigger.** A long autonomous turn that passes 200k gets no request until the next prompt.
 *   **Removing the rules the spike skills duplicate from CLAUDE.md.** Deferred.
 *   **Enforcement by a Stop hook** of the Open block.
 
@@ -73,7 +73,7 @@ flowchart LR
 | `spike` | `/spike`, "dump", "just collect for now" | Investigation mode: turn rules, problem drilling, the Goldfish review, `/done`, sealed proposals, and the open-items block |
 | `tldr` | `/tldr`, "where are we" | Report Ian answers by letter |
 | `spike-draft` | `/spike-draft` | Readiness check, brief, and egm-draft |
-| `hooks/session-memory.py` | UserPromptSubmit; SessionStart `compact` | At 250k tokens, ask once for the memory doc. After compaction, name the doc to read |
+| `hooks/session-memory.py` | UserPromptSubmit; PreCompact; SessionStart `compact` | At 200k tokens, ask once for the memory doc. From 400k, ask for `/compact` on every prompt. Stay quiet on a prompt that follows a long idle gap. Shape the compaction summary, and after compaction name the doc to read |
 
 ### Hold and `/go`
 
@@ -100,7 +100,7 @@ Unranked close options follow EGM's reasoning ([google/elephant-goldfish-model#1
 
 A Claude Doc titled `Session memory: <topic>`, never sent to Ian. It is created in two ways:
 *   `/spike` starts a new one, linking the previous one.
-*   The hook asks for one at 250k tokens, if none exists.
+*   The hook asks for one at 200k tokens, if none exists.
 
 `/go` writes the goal and framing to it only if it exists, because `/go` also runs in simple sessions that need no doc. Without Claude Docs, the doc is `<scratchpad>/session-memory.md`, flagged in every Open block.
 
@@ -116,9 +116,13 @@ The template has a date on every fact that can go stale:
 The evidence for the template is mostly vendor practice: Claude Code's compaction summary, Anthropic's progress files, and Factory's probes. The one controlled result is narrow: telling a summary to keep dates raised date preservation from 3.05% to 62.39%. Quoting Ian's asks word for word targets the failure seen here: a paraphrased summary dropped his framing.
 
 `hooks/session-memory.py`:
-*   **On a prompt:** it reads usage from the transcript tail. At 250k tokens or more, it injects the instruction once. It re-arms when usage falls below 250k, which happens after compaction.
+*   **On a prompt:** it reads the last recorded usage from the transcript tail. At 200k tokens or more, it injects the instruction once, and re-arms when usage falls below 200k. From 400k, every prompt shows Ian a banner and tells Claude to end its reply with a `/compact` reminder.
+*   **On a prompt after an idle gap:** when the last recorded usage is 200k or more and over 55 minutes old, it injects nothing, shows no banner, and leaves its saved state alone. A size below 200k re-arms the reminders whatever its age, because a stale size can only be too high. Claude Code writes an idle session's compaction summary about 54 minutes after the last reply, but applies it only when the next prompt arrives, after this hook has run. The transcript the hook reads then holds only the size from before compaction. A prompt sent within 55 minutes of the next reply has a fresh count, and the normal rules apply. A usage record with a missing or unreadable timestamp counts as recent.
+*   **Before compaction:** it prints instructions that keep the memory doc's link and the open labelled items in the summary.
 *   **After compaction:** it scans the full transcript for the most recent tool call, from any connector name, whose input contains `Session memory:`, and takes the doc ID from that call's `minted` result. It falls back to a `Write` of `session-memory.md`. Then it injects "read this doc first", or "no memory doc" when there is none. The transcript is the source because the compaction summary can drop the doc's link.
-*   **In run sessions:** both events exit silently when the first prompt starts with one of run-guard's role prefixes.
+*   **In run sessions:** all events exit silently when the first prompt starts with one of run-guard's role prefixes.
+
+The idle rule trades a false reminder for a late one. Ian's local transcripts hold 24 prompts sent above 400k tokens after a gap of more than 55 minutes. In 9 the session compacted, so the reminder was false; in 15 it did not, so the reminder would come late: one prompt late when the next prompt follows within 55 minutes, and not at all while every prompt follows a longer gap. Of 276 prompts sent within 55 minutes, none met an automatic compaction. The 55 minutes follows from Claude Code starting idle compaction at 90% of the one-hour prompt cache (`claude/research/compaction.md`). That is internal behaviour, not a documented setting, so a change in Claude Code can bring the false reminder back.
 
 ### Open-items block
 
@@ -159,12 +163,16 @@ Labels follow the CLAUDE.md sequence, wrapping at the end, but skip any label st
 | Questions only at the end of a message | Ian | Ian answers topics as he reads |
 | Recommending on close options | Ian | Anchors the owner |
 | Adapting `egm-brainstorm` as the spike | Ian | It interviews synchronously, one question per turn |
+| Finding the compaction in the transcript on the prompt itself | Claude | Its record is written after the hook runs: 0.9 s later in the session that exposed this |
+| Telling Claude after compaction to ignore the reminder | Claude | Ian still sees the false banner, and Claude gets two conflicting instructions |
+| Showing the old count with a warning that it can be stale | Claude | Ian would have to check the app's own count, which is what the banner is meant to save |
 | Claude proposes the first design | Ian | Anchors Ian; replaced by sealed proposals |
 | One exit command that picks build or draft | Ian | Ian chooses the exit explicitly |
 
 ## Verification
 
-1.  `python3 -m pytest claude/hooks` covers the threshold (below, at, repeated, re-armed), the doc lookup (Claude Doc, scratch file, none), run sessions, and a missing transcript.
+1.  `python3 -m pytest claude/hooks` covers the threshold (below, at, repeated, re-armed), the idle gap (54 and 56 minutes, at 200k and 400k, no timestamp, saved state, and re-arming when two idle prompts follow each other), the doc lookup (Claude Doc, scratch file, none), run sessions, and a missing transcript.
 2.  After a manual `/compact` in a session with a memory doc, the first reply cites the doc.
 3.  After merge, one controller session and one worker session run. If either waits for `/go`, the hold gets a classifier or is reverted.
-4.  Given a plain-task first message, Claude replies with a plan and makes no edits until `/go`.
+4.  In a session above 400k left idle for over an hour, the next prompt gets no banner and no `/compact` line from `session-memory.py`. If the session did not compact, a prompt sent soon after the reply gets both. `context-usage-warning.py` has no idle check and can still report the old size.
+5.  Given a plain-task first message, Claude replies with a plan and makes no edits until `/go`.

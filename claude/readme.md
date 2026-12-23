@@ -145,7 +145,9 @@ by Claude Code and not safe to edit directly. Go through `claude mcp add` /
   run it), sent also as a `systemMessage`. The first prompt past 400k also asks
   for the pre-compaction prep: memory doc, workspace state and lessons from
   end-session Steps 1 and 4, and a handoff note; that prep re-arms below 400k
-  and replaces the 200k prompt. On `PreCompact` it prints instructions that
+  and replaces the 200k prompt. A prompt sent more than 55 minutes after the
+  last reply gets neither: Claude Code can compact an idle session on that prompt,
+  after the hook has read the old size. On `PreCompact` it prints instructions that
   Claude Code appends to the summary prompt: keep the memory doc's link and
   every open labelled item, since Claude gets no turn before compaction.
   After compaction it names the

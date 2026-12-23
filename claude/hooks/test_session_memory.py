@@ -2,6 +2,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -20,6 +21,11 @@ def user(text):
 
 def assistant(tokens):
     return {"type": "assistant", "message": {"usage": {"input_tokens": 10, "cache_read_input_tokens": tokens - 10}}}
+
+
+def replied(tokens, minutes_ago):
+    recorded = datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)
+    return {**assistant(tokens), "timestamp": recorded.isoformat(timespec="milliseconds").replace("+00:00", "Z")}
 
 
 def doc_created(tool="mcp__Claude_Docs__batch"):
@@ -63,6 +69,46 @@ def test_rearms_after_compaction(env):
     env([user("hi"), assistant(201_000)])
     assert env([user("hi"), assistant(105_000)]) is None
     assert env([user("hi"), assistant(201_000)]) is not None
+
+
+@pytest.mark.parametrize("tokens", [201_000, 401_000])
+def test_speaks_within_idle_gap(env, tokens):
+    assert env([user("hi"), replied(tokens, 54)]) is not None
+
+
+@pytest.mark.parametrize("tokens", [201_000, 401_000])
+def test_silent_after_idle_gap(env, tmp_path, tokens):
+    assert env([user("hi"), replied(tokens, 56)]) is None
+    assert not list(tmp_path.glob("claude-session-memory-*.json"))
+    assert env([user("hi"), replied(tokens, 56), user("next"), replied(tokens, 0)]) is not None
+
+
+def test_no_banner_after_idle_gap(tmp_path):
+    assert env_full(tmp_path, [user("hi"), replied(401_000, 56)]) is None
+
+
+def test_idle_gap_keeps_state_above_threshold(env, tmp_path):
+    env([user("hi"), replied(401_000, 0)])
+    state = next(tmp_path.glob("claude-session-memory-*.json"))
+    before = state.read_text()
+    assert env([user("hi"), replied(250_000, 56)]) is None
+    assert state.read_text() == before
+
+
+@pytest.mark.parametrize("before, after, expected", [
+    (250_000, 210_000, "session memory doc"),
+    (401_000, 410_000, "prepare for compaction"),
+])
+def test_rearms_when_the_prompt_after_compaction_is_idle_too(env, before, after, expected):
+    env([user("hi"), replied(before, 0)])
+    assert env([user("hi"), replied(before, 60)]) is None
+    assert env([user("hi"), replied(105_000, 60)]) is None
+    assert expected in env([user("hi"), replied(after, 0)])
+
+
+@pytest.mark.parametrize("timestamp", ["", "yesterday", "2026-01-01T00:00:00"])
+def test_unreadable_timestamp_counts_as_recent(env, timestamp):
+    assert env([user("hi"), {**assistant(201_000), "timestamp": timestamp}]) is not None
 
 
 def test_names_existing_doc(env):
