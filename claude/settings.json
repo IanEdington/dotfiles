@@ -127,6 +127,15 @@
         ]
       },
       {
+        "matcher": "Bash|mcp__.*__create_pull_request",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/pr-session-link.py 2>/dev/null || true"
+          }
+        ]
+      },
+      {
         "matcher": "mcp__.*__create_file",
         "hooks": [
           {
