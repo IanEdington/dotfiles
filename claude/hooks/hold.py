@@ -37,6 +37,15 @@ WRITE_VERBS = frozenset(
 GH_READ_VERBS = frozenset("view list status diff checks search".split())
 GH_READ_GROUPS = frozenset("status search help version completion".split())
 
+# `test` creates real infrastructure and then destroys it.
+TOFU_HELD_VERBS = frozenset("apply destroy import refresh taint untaint force-unlock test".split())
+TOFU_HELD_SUBCOMMANDS = {
+    "state": frozenset("mv move rm remove push replace-provider".split()),
+    "workspace": frozenset("new delete".split()),
+    "env": frozenset("new delete".split()),
+}
+TOFU_STATE_COPY_FLAGS = frozenset("migrate-state force-copy".split())
+
 CLONE_VALUE_FLAGS = frozenset("--depth -b --branch -o --origin -c --config -j --jobs --filter --reference".split())
 BRANCH_MOVERS = frozenset("commit rebase merge cherry-pick revert reset am pull".split())
 TAG_LIST_FLAGS = ("-l", "--list", "--contains", "--no-contains", "--points-at", "--merged", "--no-merged", "-v")
@@ -46,9 +55,23 @@ GIT_VALUE_FLAGS = frozenset(("-c", "--git-dir", "--work-tree", "--namespace"))
 ASSIGNMENT = re.compile(r"([A-Za-z_]\w*)=(.*)", re.S)
 HEREDOC = re.compile(r"(<<-?[ \t]*(['\"]?)([\w-]+)\2[^\n]*\n)(?:.*?\n)??[ \t]*\3[ \t]*(?=\n|\Z|\))", re.S)
 KEYWORDS = frozenset("then do else elif if while until time export ! {".split())
-# Commands that run the command in their arguments, after options of their own.
-RUNNERS = frozenset("sudo env command exec nohup xargs timeout nice".split())
-CHECKED = frozenset("git gh bash sh zsh eval".split())
+# Commands that run the command in their arguments, each with its options that take the next word as a value.
+RUNNERS = {
+    "sudo": frozenset("-u --user -g --group -h --host -p --prompt -C --close-from -D --chdir -R --chroot "
+                      "-r --role -t --type -T --command-timeout -U --other-user".split()),
+    "env": frozenset("-u --unset -C --chdir -P -S --split-string".split()),
+    "command": frozenset(),
+    "exec": frozenset(("-a",)),
+    "nohup": frozenset(),
+    "xargs": frozenset("-n --max-args -I -J -L --max-lines -P --max-procs -s --max-chars -d --delimiter "
+                       "-E -a --arg-file -R -S".split()),
+    "timeout": frozenset("-s --signal -k --kill-after".split()),
+    "nice": frozenset("-n --adjustment".split()),
+}
+RUNNER_DIRECTORY_FLAGS = {"sudo": ("-D", "--chdir"), "env": ("-C", "--chdir")}
+# tfwithsecrets.sh passes its arguments to tofu.
+TOFU = frozenset("tofu terraform tfwithsecrets.sh".split())
+SHELLS = frozenset("bash sh zsh".split())
 # Stands in for a directory that `mktemp` will create.
 MKTEMP = "/tmp/hold-mktemp"
 
@@ -226,6 +249,17 @@ def positionals(args: list[str], value_flags: frozenset = frozenset()) -> list[s
     return result
 
 
+def flag_value(args: list[str], names: tuple[str, ...]) -> str | None:
+    """The value of the first of these flags, written `-C dir`, `-Cdir`, `--cd dir`, or `--cd=dir`."""
+    for i, arg in enumerate(args):
+        for name in names:
+            if arg == name:
+                return args[i + 1] if i + 1 < len(args) else None
+            if arg.startswith(name + "=" if name.startswith("--") else name):
+                return arg[len(name):].removeprefix("=")
+    return None
+
+
 def short_flags(args: list[str]) -> set[str]:
     return {letter for a in args if re.fullmatch(r"-[A-Za-z]+", a) for letter in a[1:]}
 
@@ -289,9 +323,7 @@ class Shell:
             if assignment:
                 self.variables[assignment[1]] = self.expand(assignment[2])
             elif os.path.basename(words[0]) in RUNNERS:
-                start = next((i for i, w in enumerate(words) if os.path.basename(w) in CHECKED), len(words))
-                words = words[start:]
-                break
+                return self.held_runner(os.path.basename(words[0]), words[1:])
             elif words[0] not in KEYWORDS:
                 break
             words = words[1:]
@@ -302,10 +334,17 @@ class Shell:
             self.change_directory(self.previous if args[:1] == ["-"] else self.path((positionals(args) or ["~"])[0]))
         elif name == "eval":
             return self.held(" ".join(args))
-        elif name in ("bash", "sh", "zsh"):
+        elif name in SHELLS:
             script = next((i for i, a in enumerate(args) if re.fullmatch(r"-[a-z]*c", a)), None)
             if script is not None and script + 1 < len(args):
                 return self.held_in_subshell(args[script + 1])
+            while args and args[0][0:1] in ("-", "+"):
+                args = args[2:] if re.fullmatch(r"[-+][A-Za-z]*[oO]|--rcfile|--init-file", args[0]) else args[1:]
+            return self.held_script(args)
+        elif name in ("source", "."):
+            return self.held_script(args)
+        elif name == "mise":
+            return self.held_mise(args)
         elif name == "find":
             action = next((i for i, a in enumerate(args) if a in ("-exec", "-execdir")), None)
             return None if action is None else self.held_segment(args[action + 1:])
@@ -313,7 +352,45 @@ class Shell:
             return self.held_git(args)
         elif name == "gh":
             return held_gh(args)
+        elif name in TOFU:
+            return held_tofu(name, args)
         return None
+
+    def held_script(self, args: list[str]) -> str | None:
+        return self.held_segment(args) if args and os.path.basename(args[0]) in TOFU else None
+
+    def held_in_directory(self, directory: str | None, words: list[str]) -> str | None:
+        here = self.cwd
+        if directory is not None:
+            self.change_directory(self.path(directory))
+        label = self.held_segment(words)
+        self.change_directory(here)
+        return label
+
+    def held_runner(self, name: str, args: list[str]) -> str | None:
+        start = 0
+        while start < len(args) and args[start].startswith("-"):
+            start += 2 if args[start] in RUNNERS[name] else 1
+            if args[start - 1] == "--":
+                break
+        options, words = args[:start], args[start:]
+        if name == "command" and short_flags(options) & set("vV"):
+            return None
+        if name == "timeout":
+            words = words[1:]
+        return self.held_in_directory(flag_value(options, RUNNER_DIRECTORY_FLAGS.get(name, ())), words)
+
+    def held_mise(self, args: list[str]) -> str | None:
+        """Checks the command after `--`, or in `-c`. Words before `--` are tool names, such as `tofu@1.9`."""
+        split = args.index("--") if "--" in args else len(args)
+        options, words = args[:split], args[split + 1:]
+        if positionals(options, frozenset(("-C", "--cd")))[:1] not in (["exec"], ["x"]):
+            return None
+        if not words:
+            script = next((i for i, a in enumerate(options) if re.fullmatch(r"-[A-Za-z]*c|--command", a)), None)
+            command = flag_value(options, ("--command",)) if script is None else " ".join(options[script + 1:script + 2])
+            words = ["eval", command] if command else []
+        return self.held_in_directory(flag_value(options, ("-C", "--cd")), words)
 
     def held_git(self, args: list[str]) -> str | None:
         directory = self.cwd
@@ -424,6 +501,20 @@ def held_gh_api(args: list[str]) -> str | None:
         return "gh api graphql" if "mutation" in text or "--input" in text or "query=@" in text else None
     method = (method or ("POST" if has_body else "GET")).upper()
     return None if method == "GET" else f"gh api {method}"
+
+
+def held_tofu(name: str, args: list[str]) -> str | None:
+    flags = {a.lstrip("-").split("=")[0] for a in args if a.startswith("-")}
+    words = positionals(args)
+    if not words or flags & {"help", "h", "version"}:
+        return None
+    verb, subcommand = words[0], (words[1:] or [""])[0]
+    if verb in TOFU_HELD_VERBS or (verb == "init" and flags & TOFU_STATE_COPY_FLAGS):
+        return f"{name} {verb}"
+    creates_workspace = subcommand == "select" and "or-create" in flags
+    if creates_workspace or subcommand in TOFU_HELD_SUBCOMMANDS.get(verb, ()):
+        return f"{name} {verb} {subcommand}"
+    return None
 
 
 def classify(payload: dict) -> str | None:
