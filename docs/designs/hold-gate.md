@@ -102,7 +102,6 @@ The target work tree comes from the payload's `cwd`, `cd`, and `git -C`, followe
 *   Of the shell commands, only `git` and `gh` are checked. `ssh`, `kubectl`, `docker push`, and other commands that change remote systems pass, and unlike a wrong denial, nothing surfaces them.
 *   Claude closing the gate at a new topic is a judgement call. A missed close leaves the gate open; `/hold` closes it.
 *   A scheduled session stays exempt after the user joins it. An unattended session started another way, such as `claude -p`, stays held unless its prompt starts with `/go`.
-*   `hold.py close` needs `CLAUDE_CODE_SESSION_ID`. It is confirmed in cloud sessions and not on the desktop app; `/hold` does not depend on it.
 *   The harness facts this relies on (raw `prompt` text, subagents sharing `session_id` and `transcript_path`) are recorded in `claude/skills/cloud-environments/references/gotchas.md`.
 
 *Drafted with EGM*
