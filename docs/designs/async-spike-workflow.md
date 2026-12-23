@@ -77,7 +77,7 @@ flowchart LR
 
 ### Hold and `/go`
 
-Before `/go`, Claude does only what has no side effects: reads, searches, read-only commands and tests, the scratchpad, the memory doc, and read-only subagents. Repo and config edits, commits, pushes, PRs, issues, and messages wait. A slash command is the signal because an imperative inside a discussion is ambiguous, and Ian sends messages in pieces.
+Before `/go`, Claude does only what has no side effects: reads, searches, read-only commands and tests, the scratchpad, the memory doc, and read-only subagents. Repo and config edits, commits, pushes, PRs, issues, and messages to people wait; messages to Ian's other Claude sessions do not. A slash command is the signal because an imperative inside a discussion is ambiguous, and Ian sends messages in pieces.
 
 `/go` runs only when every item is decided in or out:
 *   Items come from the memory doc's open-items checklist, or the latest Open block when there is no doc.
