@@ -70,11 +70,12 @@ stateDiagram-v2
 | Edit, Write, MultiEdit, NotebookEdit | Realpath outside the payload's `scratchpad_dir` when present, `/tmp`, `$TMPDIR` when set, and `~/.claude/projects/*/memory` |
 | Bash `git` | `push`; `commit`, `rebase`, `merge`, `cherry-pick`, `revert`, `reset`, `am`, and `pull` when the target work tree's HEAD is on a branch, or a rebase of a branch is in progress there; `rebase` with a branch argument; `branch` with a delete, force, or move flag; `checkout -B`, `switch -C`, and `worktree add -B`; `tag` with a name; `update-ref` |
 | Bash `gh` | `gh api` with a method other than GET, or with `-f`, `-F`, `--field`, `--raw-field`, or `--input` and no method; any other subcommand whose verb is not `view`, `list`, `status`, `diff`, `checks`, or `search` |
+| Bash `tofu`, `terraform`, and `tfwithsecrets.sh` | `apply`, `destroy`, `import`, `refresh`, `taint`, `untaint`, `force-unlock`, and `test`; `state` with `mv`, `rm`, `push`, or `replace-provider`, or their aliases; `workspace` with `new`, `delete`, or `select -or-create`; `init` with `-migrate-state` or `-force-copy` |
 | MCP | Every tool that is not a recognized read |
 
 The allowlist overrides every row.
 
-The target work tree comes from the payload's `cwd`, `cd`, and `git -C`, followed through the command line, variables included. A `checkout` or `switch` earlier on the line counts as landing on a branch unless it detaches HEAD. A small lexer respects quotes, drops comments, redirects, and heredoc bodies, and searches `$(...)`, backticks, `bash -c`, `eval`, `find -exec`, and `xargs`. Except for `push`, git commands in a throwaway repo, whose `.git` is itself in scratch, pass. `gh api graphql` queries pass and mutations are held.
+The target work tree comes from the payload's `cwd`, `cd`, `git -C`, `env -C`, `sudo -D`, and `mise -C`, followed through the command line, variables included. A `checkout` or `switch` earlier on the line counts as landing on a branch unless it detaches HEAD. A small lexer respects quotes, drops comments, redirects, and heredoc bodies, and searches `$(...)`, backticks, `bash -c`, `eval`, `find -exec`, `xargs`, and `mise exec`. Except for `push`, git commands in a throwaway repo, whose `.git` is itself in scratch, pass. `gh api graphql` queries pass and mutations are held.
 
 **MCP reads.** Split the tool name into words. The first word that is a known read or write verb decides: `wp_get_post` is a read, `add_task_to_list` is a write. No known verb means held. A name that mixes a read and a write, such as `get_or_create_user`, passes.
 
@@ -99,7 +100,7 @@ The target work tree comes from the payload's `cwd`, `cd`, and `git -C`, followe
 
 ## Known Limits
 
-*   Of the shell commands, only `git` and `gh` are checked. `ssh`, `kubectl`, `docker push`, and other commands that change remote systems pass, and unlike a wrong denial, nothing surfaces them.
+*   Of the shell commands, only `git`, `gh`, `tofu`, and `terraform` are checked. Of the scripts that wrap them, only `tfwithsecrets.sh` is. `ssh`, `kubectl`, `docker push`, and other commands that change remote systems pass, and unlike a wrong denial, nothing surfaces them.
 *   Claude closing the gate at a new topic is a judgement call. A missed close leaves the gate open; `/hold` closes it.
 *   A scheduled session stays exempt after the user joins it. An unattended session started another way, such as `claude -p`, stays held unless its prompt starts with `/go`.
 *   The harness facts this relies on (raw `prompt` text, subagents sharing `session_id` and `transcript_path`) are recorded in `claude/skills/cloud-environments/references/gotchas.md`.
