@@ -96,7 +96,8 @@ URL; cloud-setup.sh downloads the tarball at `DOTFILES_REF` (default main).
 | Staging another session's files | `PreToolUse` hook `hooks/block-dir-add.sh`, local only | Local sessions can share a checkout; `git add <dir>`, `.`, or `-A` is denied when it would stage untracked files not named explicitly |
 | 1Password SSH agent failures | `PostToolUse` hook `hooks/onepassword-agent-hint.sh` | Stops Claude from disabling commit signing when 1Password is locked |
 | PR check-in timing | `PostToolUse` hook `hooks/pr-followup-hint.sh`, cloud only | Injected after `git push`; keeps one check-in pending, 50 minutes after the latest push; the desktop app forbids scheduling check-ins |
-| Remote Control | `remoteControlAtStartup` in `settings.json` | PR attribution links the session only when Remote Control is on |
+| Remote Control | `remoteControlAtStartup` in `settings.json` | A local session has a claude.ai link only when Remote Control is on |
+| Session link in PRs | `PostToolUse` hook `hooks/pr-session-link.py`, local only | The desktop app leaves the link out of its PR attribution; the hook edits it into the body after `gh pr create` or a GitHub connector's `create_pull_request`. It reads the ID from `~/.claude/sessions/*.json`, an undocumented file |
 
 `~/.claude.json` also holds OAuth state and per-project trust; it is managed
 by Claude Code and not safe to edit directly. Go through `claude mcp add` /
