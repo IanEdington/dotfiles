@@ -45,7 +45,7 @@ This is the fixed switch point from brainstorming to drafting. After it, the ses
    ```
 3. **Check the brief** against the template: headings and Author and Date bullets match exactly, every Blocker and Major objection appears in Analysis with its resolution, every rejected option in the memory doc appears in Alternatives Weighed with who rejected it, and every decision appears with its owner. Fix and recheck until all hold.
 4. **Find EGM.** Read `~/.claude/plugins/installed_plugins.json` and take `installPath` for `egm@egm`. That is the plugin root; use it wherever EGM's files say `${CLAUDE_PLUGIN_ROOT}`. If EGM is not installed, or `<root>/docs/claude.md` or `<root>/skills/egm-draft/SKILL.md` is missing, give the user the install commands from its README and stop.
-5. **Run egm-draft in this session.** EGM's skills refuse the Skill tool, so read `<root>/docs/claude.md`, then `<root>/skills/egm-draft/SKILL.md`, and follow it with the brief's absolute path as its input.
+5. **Run egm-draft in this session.** EGM's skills refuse the Skill tool, so read `<root>/docs/claude.md`, then `<root>/skills/egm-draft/SKILL.md`, and follow it with the brief's absolute path as its input and the line `EGM artifact directory: <repo>/docs/designs`. The hold gate allows edits there before `/go`; committing the design waits for `/go`.
 6. From here EGM's rules govern drafting, including its one question at a time. The spike rules no longer apply.
 
 Done when: the brief exists outside the repo, matches EGM's template with a lens-based Analysis, every open spike item was either resolved or shown to the user before drafting, and egm-draft is running on the brief.

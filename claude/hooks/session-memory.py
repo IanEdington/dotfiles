@@ -23,11 +23,15 @@ All events exit silently in autonomous run sessions, so that a stalled run
 can be traced to the CLAUDE.md hold rather than to these hooks.
 """
 
+from __future__ import annotations
+
 import json
 import os
 import re
 import sys
 from pathlib import Path
+
+from session_roles import ROLE_MARKS, first_prompt, head_lines, records
 
 # Idle compaction fires from 200k (CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS default), so the doc exists before it can.
 THRESHOLD = 200_000
@@ -35,21 +39,7 @@ COMPACT_THRESHOLD = 400_000
 TITLE_PREFIX = "Session memory:"
 SCRATCH_FILE = "session-memory.md"
 
-# Copied from run-init/files/hooks/run-guard.mjs; that file is JavaScript and
-# lives in each run repo, so it cannot be imported here.
-ROLE_MARKS = (
-    "You are the manager for",
-    "You are the architect for",
-    "You are the factory for",
-    "You are the controller for",
-    "You are a worker in",
-    "You are the reviewer for",
-    "You are the auditor for",
-)
-
 TAIL_BYTES = 256 * 1024
-# The first prompt sits near the start; reading the whole transcript on every prompt is too slow.
-HEAD_BYTES = 256 * 1024
 MINTED = re.compile(r'minted\\*"\s*:\s*\\*"([0-9a-f-]{36})')
 
 
@@ -64,39 +54,6 @@ def tail_lines(path: Path) -> list[str]:
         fh.seek(start)
         lines = fh.read().decode("utf-8", errors="replace").splitlines()
     return lines[1:] if start else lines
-
-
-def head_lines(path: Path) -> list[str]:
-    with path.open("rb") as fh:
-        chunk = fh.read(HEAD_BYTES)
-    lines = chunk.decode("utf-8", errors="replace").splitlines()
-    return lines[:-1] if len(chunk) == HEAD_BYTES else lines
-
-
-def records(lines: list[str]):
-    for line in lines:
-        try:
-            yield json.loads(line)
-        except json.JSONDecodeError:
-            continue
-
-
-def message_text(message: dict) -> str:
-    content = message.get("content", "")
-    if isinstance(content, str):
-        return content
-    return "".join(
-        part.get("text", "") for part in content if isinstance(part, dict) and part.get("type") == "text"
-    )
-
-
-def first_prompt(lines: list[str]) -> str:
-    for record in records(lines):
-        if record.get("type") == "user" and not record.get("isMeta"):
-            text = message_text(record.get("message", {})).strip()
-            if text:
-                return text
-    return ""
 
 
 def is_autonomous(lines: list[str]) -> bool:

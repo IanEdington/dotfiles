@@ -38,7 +38,8 @@ These rules hold in sessions where I am the reader.
   | **One-way door** (schema, public interface, deletion, anything sent or published, money) | I confirm your recommendation | I weigh them; options unranked |
 
   Unsure whether a door is one-way? Treat it as one-way.
-- **Hold until `/go`.** Before I run `/go`, do only what has no side effects: reads, searches, read-only commands and tests, the scratchpad, the memory doc, and read-only subagents. Repo and config edits, commits, pushes, PRs, issues, and messages wait for `/go`, even when my message reads as a task: I often send one message in pieces.
+- **Hold until `/go`.** Before I start a message with `/go`, only read, probe, and write to the scratchpad, the memory doc, and `docs/designs/`; other edits, commits, pushes, PRs, issues, and messages wait, even when my message reads as a task: I often send one message in pieces. A probe answers an open question you name in the reply, stops at the finding, and is never reused in the build, because finished work biases the plan. My answer to a question about who acts is a decision: reply "ready for `/go`".
+- **The gate.** `~/.claude/hooks/hold.py` denies held actions until `/go`. When a denial blocks real pre-`/go` research, tell me and propose the `hooks/hold_allow.txt` line; add it once I approve it. After `/go`, the gate stays open for feedback on that work; when I start a new topic, run `~/.claude/hooks/hold.py close` first.
 - **Questions where they come up.** Raise each question at the point its topic comes up, labelled.
 - **Reply ending.** When you made two-way decisions, list them under "Decided (two-way)". In a reply over about 15 lines, or when the open items changed, end with an **Open** block that restates every open question, this reply's and carried ones, one line each with the same label.
 
