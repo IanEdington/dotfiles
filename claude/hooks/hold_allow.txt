@@ -24,6 +24,12 @@ mcp__????????-????-????-????-????????????__delete
 mcp__*__start_session
 mcp__*__set_session_title
 
+# Messages to the user's own Claude sessions. No `mcp__*__send_message`: another
+# server's tool of that name can reach people.
+mcp__ccd_session_mgmt__send_message
+mcp__claude-code-remote__send_message
+mcp__Claude_Code_Remote__send_message
+
 # Reads whose names carry no read verb
 mcp__*__execute_sql_readonly
 mcp__*__clickup_resolve_assignees

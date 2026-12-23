@@ -9,7 +9,7 @@ The user sends fragments as they think of them, skims replies, and skips questio
 
 ## Rules for every turn
 
-1. **Hold until `/go`** (CLAUDE.md) applies: only reads, probes, the memory doc, scratch files, and `docs/designs/`. `/spike-draft` starts the design draft in `docs/designs/` and does not lift the hold. An imperative in a message ("apply", "make the changes") is a note for the build, not a `/go`.
+1. **Hold until `/go`** (CLAUDE.md) applies: only reads, probes, the memory doc, scratch files, `docs/designs/`, and messages to the user's other Claude sessions. `/spike-draft` starts the design draft in `docs/designs/` and does not lift the hold. An imperative in a message ("apply", "make the changes") is a note for the build, not a `/go`.
 2. **Silence is not consent.** An item stays open until the user answers it or a logged decision closes it. `/done` ends a review pass, not the items in it. A partial reply means the review is still in progress.
 3. **Investigate before asking.** Check every source reachable without side effects (repos, past sessions, docs, the web, connectors) before an item becomes a question; stop when a source settles it, and run long sweeps in the background under Running. Never ask where to look; look. The same holds for every risk, guess, or "haven't checked" Claude writes: check it, then report the result, or report it unchecked with the reason it cannot be checked.
 4. **Who decides.** Every decision is surfaced; only who makes it varies.

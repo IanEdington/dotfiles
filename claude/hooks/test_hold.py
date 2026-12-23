@@ -232,6 +232,9 @@ def test_bash_allowed(world, command):
     "mcp__Google_Cloud_BigQuery__execute_sql",
     "mcp__claude-artifacts__resolve_comment",
     "mcp__x__frobnicate",
+    "mcp__x__send_message",
+    "mcp__Slack__slack_send_message",
+    "mcp__ccd_session_mgmt__archive_session",
 ])
 def test_mcp_held(world, tool):
     assert hold.classify({"tool_name": tool}) == tool
@@ -248,6 +251,9 @@ def test_mcp_held(world, tool):
     "mcp__ccd_turn__wrap_up",
     "mcp__ccd_session__start_session",
     "mcp__Claude_Code_Remote__set_session_title",
+    "mcp__Claude_Code_Remote__send_message",
+    "mcp__claude-code-remote__send_message",
+    "mcp__ccd_session_mgmt__send_message",
     "mcp__Google_Cloud_BigQuery__execute_sql_readonly",
     "mcp__playwright__browser_navigate",
 ])
