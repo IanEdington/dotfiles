@@ -41,18 +41,15 @@ For a thin session (a quick question), `<project>: <two-word topic>` is correct.
 
 ## Step 2: Apply it
 
-Detect the environment (these tools are deferred, so this loads them too):
-
 ```
-ToolSearch("select:mcp__Claude_Code_Remote__get_session,mcp__Claude_Code_Remote__set_session_title")
+ToolSearch("select:mcp__ccd_session_mgmt__set_session_title,mcp__Claude_Code_Remote__get_session,mcp__Claude_Code_Remote__set_session_title")
 ```
 
-**Tools loaded (cloud, Remote Control):** call `get_session` with **no
-arguments** to get this session's own id (starts with `session_`; no-args always
-targets the caller), then `set_session_title({session_id, title})`. Report the
-applied title and list the runners-up so the user can swap with one word.
+Use the first that loads:
 
-**Tools absent (local desktop, VS Code):** no tool can rename the current
-session and the model cannot type a slash command, so hand the user
-`/rename <title>` to paste (plus a couple of alternates). Always include the
-text; bare `/rename` auto-generates.
+1. **`mcp__ccd_session_mgmt__set_session_title`**: pass `session_id: "self"`.
+2. **`mcp__Claude_Code_Remote__set_session_title`**: pass the id from
+   `get_session` called with no arguments.
+3. **Neither**: give the user `/rename <title>` to paste.
+
+Report the title and one or two alternates.
