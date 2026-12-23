@@ -121,7 +121,12 @@ by Claude Code and not safe to edit directly. Go through `claude mcp add` /
   It has to be a hook rather than a line in `cloud-setup.sh`: the harness
   writes `~/.gitconfig` after the setup script finishes.
 - The `UserPromptSubmit` hook runs `hooks/context-usage-warning.py`, which
-  warns once at 50% and once at 80% of the context window. Cloud sessions
+  warns once at 50% and once at 80% of the context window, and again if usage
+  drops below a threshold and climbs back. It stays silent when an idle
+  compaction can be pending: last recorded size 200k or more, and over 55
+  minutes old. Both context hooks read usage through `hooks/context_usage.py`,
+  which skips the zero-usage replies that API errors leave, and re-arms both
+  hooks without a reminder when a compaction is more recent than any reply. Cloud sessions
   render no status line, so this is the only ambient signal that context is
   filling. Hook input carries no token counts, so the script derives usage
   from the last assistant message in the transcript (input + cache read +
@@ -145,7 +150,9 @@ by Claude Code and not safe to edit directly. Go through `claude mcp add` /
   run it), sent also as a `systemMessage`. The first prompt past 400k also asks
   for the pre-compaction prep: memory doc, workspace state and lessons from
   end-session Steps 1 and 4, and a handoff note; that prep re-arms below 400k
-  and replaces the 200k prompt. On `PreCompact` it prints instructions that
+  and replaces the 200k prompt. A prompt sent more than 55 minutes after the
+  last reply gets neither: Claude Code can compact an idle session on that prompt,
+  after the hook has read the old size. On `PreCompact` it prints instructions that
   Claude Code appends to the summary prompt: keep the memory doc's link and
   every open labelled item, since Claude gets no turn before compaction.
   After compaction it names the

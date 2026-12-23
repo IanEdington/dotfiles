@@ -30,16 +30,19 @@ HEAD_BYTES = 256 * 1024
 def head_lines(path: Path) -> list[str]:
     with path.open("rb") as fh:
         chunk = fh.read(HEAD_BYTES)
-    lines = chunk.decode("utf-8", errors="replace").splitlines()
+    # Not splitlines(): it also splits on U+2028, which JSON strings can hold unescaped.
+    lines = chunk.decode("utf-8", errors="replace").split("\n")
     return lines[:-1] if len(chunk) == HEAD_BYTES else lines
 
 
 def records(lines: list[str]):
     for line in lines:
         try:
-            yield json.loads(line)
+            record = json.loads(line)
         except json.JSONDecodeError:
             continue
+        if isinstance(record, dict):
+            yield record
 
 
 def message_text(message: dict) -> str:

@@ -10,6 +10,10 @@ the user to run /compact (a hook cannot run it). The first prompt past it also
 asks for the full pre-compaction prep: memory doc, workspace state, lessons, and
 a handoff note. That prep re-arms when usage falls back below COMPACT_THRESHOLD.
 
+A prompt sent more than 55 minutes after the last reply gets no reminder: Claude
+Code may apply an idle compaction to that prompt after this hook has run, so the
+recorded usage can be too high. A low one still re-arms the reminders.
+
 PreCompact: print instructions that Claude Code appends to the compaction
 summary prompt, so the summary keeps the memory doc's link and the open
 labelled items. Claude gets no turn before compaction, idle compaction
@@ -31,45 +35,25 @@ import re
 import sys
 from pathlib import Path
 
+from context_usage import IDLE_COMPACT_MIN, last_usage
 from session_roles import ROLE_MARKS, first_prompt, head_lines, records
 
-# Idle compaction fires from 200k (CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS default), so the doc exists before it can.
-THRESHOLD = 200_000
+# The doc has to exist before idle compaction can fire.
+THRESHOLD = IDLE_COMPACT_MIN
 COMPACT_THRESHOLD = 400_000
 TITLE_PREFIX = "Session memory:"
 SCRATCH_FILE = "session-memory.md"
 
-TAIL_BYTES = 256 * 1024
 MINTED = re.compile(r'minted\\*"\s*:\s*\\*"([0-9a-f-]{36})')
 
 
 def read_lines(path: Path) -> list[str]:
-    return path.read_text(encoding="utf-8", errors="replace").splitlines()
-
-
-def tail_lines(path: Path) -> list[str]:
-    with path.open("rb") as fh:
-        fh.seek(0, os.SEEK_END)
-        start = max(0, fh.tell() - TAIL_BYTES)
-        fh.seek(start)
-        lines = fh.read().decode("utf-8", errors="replace").splitlines()
-    return lines[1:] if start else lines
+    # Not splitlines(): it also splits on U+2028, which JSON strings can hold unescaped.
+    return path.read_text(encoding="utf-8", errors="replace").split("\n")
 
 
 def is_autonomous(lines: list[str]) -> bool:
     return first_prompt(lines).startswith(ROLE_MARKS)
-
-
-def context_tokens(lines: list[str]) -> int | None:
-    for record in reversed(list(records(lines))):
-        usage = (record.get("message") or {}).get("usage") if isinstance(record.get("message"), dict) else None
-        if usage:
-            return (
-                usage.get("input_tokens", 0)
-                + usage.get("cache_read_input_tokens", 0)
-                + usage.get("cache_creation_input_tokens", 0)
-            )
-    return None
 
 
 def memory_ref(lines: list[str]) -> str | None:
@@ -144,8 +128,14 @@ def compact_note(tokens: int, transcript: Path, prepped: bool) -> str:
 
 def on_prompt(transcript: Path, state_file: Path) -> tuple[str, str] | None:
     """Returns (context for Claude, systemMessage or empty)."""
-    tokens = context_tokens(tail_lines(transcript))
-    if tokens is None:
+    usage = last_usage(transcript)
+    if usage is None:
+        return None
+    tokens = usage.tokens
+    if tokens < THRESHOLD:
+        state_file.write_text(json.dumps({"armed": True, "prepped": False}))
+        return None
+    if usage.may_predate_compaction():
         return None
     state = load_state(state_file)
     if tokens >= COMPACT_THRESHOLD:
@@ -153,9 +143,6 @@ def on_prompt(transcript: Path, state_file: Path) -> tuple[str, str] | None:
         state_file.write_text(json.dumps({"armed": False, "prepped": True}))
         headline = f"Context at {tokens // 1000}k tokens: run /compact."
         return compact_note(tokens, transcript, prepped), headline
-    if tokens < THRESHOLD:
-        state_file.write_text(json.dumps({"armed": True, "prepped": False}))
-        return None
     armed = state.get("armed", True)
     state_file.write_text(json.dumps({"armed": False, "prepped": False}))
     if not armed:
