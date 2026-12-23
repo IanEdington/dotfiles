@@ -37,9 +37,11 @@ def head_lines(path: Path) -> list[str]:
 def records(lines: list[str]):
     for line in lines:
         try:
-            yield json.loads(line)
+            record = json.loads(line)
         except json.JSONDecodeError:
             continue
+        if isinstance(record, dict):
+            yield record
 
 
 def message_text(message: dict) -> str:

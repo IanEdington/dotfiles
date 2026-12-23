@@ -106,6 +106,12 @@ def test_rearms_when_the_prompt_after_compaction_is_idle_too(env, before, after,
     assert expected in env([user("hi"), replied(after, 0)])
 
 
+def test_api_error_does_not_rearm(env):
+    env([user("hi"), replied(250_000, 0)])
+    assert env([user("hi"), replied(250_000, 0), {"type": "assistant", "message": {"usage": {"input_tokens": 0}}}]) is None
+    assert env([user("hi"), replied(251_000, 0)]) is None
+
+
 @pytest.mark.parametrize("timestamp", ["", "yesterday", "2026-01-01T00:00:00"])
 def test_unreadable_timestamp_counts_as_recent(env, timestamp):
     assert env([user("hi"), {**assistant(201_000), "timestamp": timestamp}]) is not None

@@ -10,7 +10,7 @@ the user to run /compact (a hook cannot run it). The first prompt past it also
 asks for the full pre-compaction prep: memory doc, workspace state, lessons, and
 a handoff note. That prep re-arms when usage falls back below COMPACT_THRESHOLD.
 
-A prompt sent more than IDLE_GAP after the last reply gets no reminder: Claude
+A prompt sent more than 55 minutes after the last reply gets no reminder: Claude
 Code may apply an idle compaction to that prompt after this hook has run, so the
 recorded usage can be too high. A low one still re-arms the reminders.
 
@@ -33,20 +33,17 @@ import json
 import os
 import re
 import sys
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from context_usage import IDLE_COMPACT_MIN, last_usage
 from session_roles import ROLE_MARKS, first_prompt, head_lines, records
 
-# Idle compaction fires from 200k (CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS default), so the doc exists before it can.
-THRESHOLD = 200_000
+# The doc has to exist before idle compaction can fire.
+THRESHOLD = IDLE_COMPACT_MIN
 COMPACT_THRESHOLD = 400_000
-# Idle compaction starts at 90% of the 1h prompt cache, 54 minutes after the last reply (research/compaction.md).
-IDLE_GAP = timedelta(minutes=55)
 TITLE_PREFIX = "Session memory:"
 SCRATCH_FILE = "session-memory.md"
 
-TAIL_BYTES = 256 * 1024
 MINTED = re.compile(r'minted\\*"\s*:\s*\\*"([0-9a-f-]{36})')
 
 
@@ -54,39 +51,8 @@ def read_lines(path: Path) -> list[str]:
     return path.read_text(encoding="utf-8", errors="replace").splitlines()
 
 
-def tail_lines(path: Path) -> list[str]:
-    with path.open("rb") as fh:
-        fh.seek(0, os.SEEK_END)
-        start = max(0, fh.tell() - TAIL_BYTES)
-        fh.seek(start)
-        lines = fh.read().decode("utf-8", errors="replace").splitlines()
-    return lines[1:] if start else lines
-
-
 def is_autonomous(lines: list[str]) -> bool:
     return first_prompt(lines).startswith(ROLE_MARKS)
-
-
-def context_usage(lines: list[str]) -> tuple[int, str] | None:
-    """The last recorded context size and its timestamp."""
-    for record in reversed(list(records(lines))):
-        usage = (record.get("message") or {}).get("usage") if isinstance(record.get("message"), dict) else None
-        if usage:
-            tokens = (
-                usage.get("input_tokens", 0)
-                + usage.get("cache_read_input_tokens", 0)
-                + usage.get("cache_creation_input_tokens", 0)
-            )
-            return tokens, str(record.get("timestamp", ""))
-    return None
-
-
-def past_idle_gap(timestamp: str) -> bool:
-    try:
-        recorded = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
-        return datetime.now(timezone.utc) - recorded > IDLE_GAP
-    except (ValueError, TypeError):  # unreadable, or no timezone
-        return False
 
 
 def memory_ref(lines: list[str]) -> str | None:
@@ -161,14 +127,14 @@ def compact_note(tokens: int, transcript: Path, prepped: bool) -> str:
 
 def on_prompt(transcript: Path, state_file: Path) -> tuple[str, str] | None:
     """Returns (context for Claude, systemMessage or empty)."""
-    usage = context_usage(tail_lines(transcript))
+    usage = last_usage(transcript)
     if usage is None:
         return None
-    tokens, recorded_at = usage
+    tokens = usage.tokens
     if tokens < THRESHOLD:
         state_file.write_text(json.dumps({"armed": True, "prepped": False}))
         return None
-    if past_idle_gap(recorded_at):
+    if usage.may_predate_compaction():
         return None
     state = load_state(state_file)
     if tokens >= COMPACT_THRESHOLD:

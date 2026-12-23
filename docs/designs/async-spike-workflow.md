@@ -174,5 +174,5 @@ Labels follow the CLAUDE.md sequence, wrapping at the end, but skip any label st
 1.  `python3 -m pytest claude/hooks` covers the threshold (below, at, repeated, re-armed), the idle gap (54 and 56 minutes, at 200k and 400k, no timestamp, saved state, and re-arming when two idle prompts follow each other), the doc lookup (Claude Doc, scratch file, none), run sessions, and a missing transcript.
 2.  After a manual `/compact` in a session with a memory doc, the first reply cites the doc.
 3.  After merge, one controller session and one worker session run. If either waits for `/go`, the hold gets a classifier or is reverted.
-4.  In a session above 400k left idle for over an hour, the next prompt gets no banner and no `/compact` line from `session-memory.py`. If the session did not compact, a prompt sent soon after the reply gets both. `context-usage-warning.py` has no idle check and can still report the old size.
+4.  In a session above 400k left idle for over an hour, the next prompt gets no banner and no `/compact` line from `session-memory.py`. If the session did not compact, a prompt sent soon after the reply gets both. `context-usage-warning.py` follows the same idle rule.
 5.  Given a plain-task first message, Claude replies with a plan and makes no edits until `/go`.
