@@ -177,3 +177,16 @@ Consequences for the mid-session fallback path, which is worth keeping but is ge
 - `ListAgents` in a cloud session lists no other cloud sessions, so `SendMessage` cannot reach them from there.
 
 **Docker Hub rate-limits pulls from cloud sessions** (2026-12-02): `docker pull postgres:17-alpine` returned `429 Too Many Requests` on the first try after starting `dockerd`. Compose-based test databases are unreliable; use the image's own Postgres 16 (`pg_ctlcluster 16 main start`) and create roles in the Setup Script.
+
+**What hooks and scripts can see (cloud and desktop).** Confirmed on Claude Code 2.1.353 to 2.1.355, 2026-12-21 to 2026-12-22, unless marked otherwise:
+
+- **`CLAUDE_CODE_SESSION_ATTENDED` does not follow the user.** It stayed `1` in a desktop-started cloud session on a turn that a timer started. `claude -p` sets it to `0` whatever the parent's value was, but inherits the parent's `CLAUDE_CODE_ENTRYPOINT`.
+- **Scheduled sessions load the user's hooks and `CLAUDE.md`** where the environment's Setup Script installs them. A hook that waits for the user blocks them.
+- **A scheduled prompt has text after it.** The harness appends a `<system-reminder>` with the fire time and the task's name, so match the start of the prompt, not the whole of it.
+- **The first prompt can have text before it.** In a git worktree the desktop app puts a system reminder ahead of it. Skip leading `<system-reminder>` blocks before matching. Seen in one local session's summary, not its raw transcript.
+- **The transcript stores a slash command differently from the hook payload.** The hook gets `/name args`; the transcript record holds `<command-message>`, `<command-name>`, and `<command-args>` tags.
+- **`CLAUDE_CODE_SESSION_ID` in Bash is the hook payload's `session_id`** and names the folder `~/.claude/session-env/<id>/`, so a script and a hook can share per-session state there. Confirmed in cloud; not on the desktop app.
+- **Desktop payloads carry extra fields:** `scratchpad_dir`, and `mcp_server` (`name`, `source`, `built_in`) on MCP tools. The app also calls `mcp__ccd_turn__update_plan` and `mcp__ccd_turn__wrap_up` every turn, so a hook matching `mcp__.*` has to let them through.
+- **One connector has several tool prefixes.** `mcp__Google_Drive__`, `mcp__Google-Drive__`, `mcp__Google_Drive_8f7d802a__`, and a bare UUID all occur, depending on the session. Match on the tool name after the last `__` where possible.
+- **A cloud session sees only a summary of a session on the user's computer.** `list_sessions` returns its title and last-turn summary; `list_events` fails with `elevated_session_untrusted_device`. Have the user paste the output.
+- **`start_session` with `target: "local"` starts nothing.** It shows a card that the user has to start.
