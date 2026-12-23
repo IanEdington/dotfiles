@@ -47,7 +47,11 @@ def tail_lines(path: Path) -> list[str]:
 
 
 def last_usage(transcript: Path) -> Usage | None:
+    """The last recorded context size, or zero tokens when a compaction is more recent than any reply."""
     for record in reversed(list(records(tail_lines(transcript)))):
+        if record.get("subtype") == "compact_boundary":
+            # Not compactMetadata.postTokens: it runs 27k to 129k below the size the next reply records.
+            return Usage(0, "", str(record.get("timestamp", "")))
         message = record.get("message")
         usage = message.get("usage") if isinstance(message, dict) else None
         if not usage:

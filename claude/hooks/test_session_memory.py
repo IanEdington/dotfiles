@@ -28,6 +28,9 @@ def replied(tokens, minutes_ago):
     return {**assistant(tokens), "timestamp": recorded.isoformat(timespec="milliseconds").replace("+00:00", "Z")}
 
 
+COMPACTED = {"type": "system", "subtype": "compact_boundary", "compactMetadata": {"postTokens": 40_000}}
+
+
 def doc_created(tool="mcp__Claude_Docs__batch"):
     return [
         {"type": "assistant", "message": {"content": [{
@@ -47,7 +50,7 @@ def env(tmp_path, monkeypatch):
     transcript = tmp_path / "t.jsonl"
 
     def run(records, event="UserPromptSubmit"):
-        transcript.write_text("\n".join(json.dumps(r) for r in records) + "\n")
+        transcript.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in records) + "\n")
         payload = {"transcript_path": str(transcript), "hook_event_name": event, "session_id": "s1"}
         out = subprocess.run([sys.executable, str(HOOK)], input=json.dumps(payload),
                              capture_output=True, text=True, env={"XDG_RUNTIME_DIR": str(tmp_path)})
@@ -104,6 +107,29 @@ def test_rearms_when_the_prompt_after_compaction_is_idle_too(env, before, after,
     assert env([user("hi"), replied(before, 60)]) is None
     assert env([user("hi"), replied(105_000, 60)]) is None
     assert expected in env([user("hi"), replied(after, 0)])
+
+
+@pytest.mark.parametrize("tokens", [201_000, 401_000])
+def test_ignores_size_from_before_a_compaction(env, tokens):
+    assert env([user("hi"), replied(tokens, 1), COMPACTED]) is None
+    assert env([user("hi"), replied(tokens, 1), COMPACTED, replied(tokens, 0)]) is not None
+
+
+@pytest.mark.parametrize("tokens, expected", [(201_000, "session memory doc"), (401_000, "prepare for compaction")])
+def test_compaction_rearms_before_the_next_reply(env, tokens, expected):
+    env([user("hi"), replied(tokens, 1)])
+    assert env([user("hi"), replied(tokens, 1), COMPACTED]) is None
+    assert expected in env([user("hi"), replied(tokens, 1), COMPACTED, replied(tokens, 0)])
+
+
+def test_first_prompt_holding_a_unicode_line_separator_marks_a_run_session(env):
+    assert env([user("You are a worker in run 7\u2028x"), replied(401_000, 0)]) is None
+
+
+def test_finds_doc_whose_create_call_holds_a_unicode_line_separator(env):
+    created = doc_created()
+    created[0]["message"]["content"][0]["input"]["markdown"] = "a\u2028b"
+    assert DOC_ID in env([user("hi"), *created], event="SessionStart")
 
 
 def test_api_error_does_not_rearm(env):

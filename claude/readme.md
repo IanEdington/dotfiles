@@ -125,7 +125,8 @@ by Claude Code and not safe to edit directly. Go through `claude mcp add` /
   drops below a threshold and climbs back. It stays silent when an idle
   compaction can be pending: last recorded size 200k or more, and over 55
   minutes old. Both context hooks read usage through `hooks/context_usage.py`,
-  which skips the zero-usage replies that API errors leave. Cloud sessions
+  which skips the zero-usage replies that API errors leave, and re-arms both
+  hooks without a reminder when a compaction is more recent than any reply. Cloud sessions
   render no status line, so this is the only ambient signal that context is
   filling. Hook input carries no token counts, so the script derives usage
   from the last assistant message in the transcript (input + cache read +

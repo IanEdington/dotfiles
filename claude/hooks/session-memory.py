@@ -48,7 +48,8 @@ MINTED = re.compile(r'minted\\*"\s*:\s*\\*"([0-9a-f-]{36})')
 
 
 def read_lines(path: Path) -> list[str]:
-    return path.read_text(encoding="utf-8", errors="replace").splitlines()
+    # Not splitlines(): it also splits on U+2028, which JSON strings can hold unescaped.
+    return path.read_text(encoding="utf-8", errors="replace").split("\n")
 
 
 def is_autonomous(lines: list[str]) -> bool:

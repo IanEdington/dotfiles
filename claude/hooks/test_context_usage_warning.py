@@ -21,6 +21,9 @@ def replied(tokens, minutes_ago=0, model="claude-opus-5-6"):
 API_ERROR = replied(0, model="<synthetic>")
 
 
+COMPACTED = {"type": "system", "subtype": "compact_boundary", "compactMetadata": {"postTokens": 40_000}}
+
+
 @pytest.fixture
 def headline(tmp_path):
     transcript = tmp_path / "t.jsonl"
@@ -50,6 +53,21 @@ def test_warns_again_after_usage_drops(headline):
     assert "~81%" in headline(replied(810_000))
     assert headline(replied(100_000)) is None
     assert "~50%" in headline(replied(500_000))
+
+
+def test_ignores_size_from_before_a_compaction(headline):
+    assert headline(replied(537_000), COMPACTED) is None
+    assert "~53%" in headline(replied(537_000), COMPACTED, replied(538_000))
+
+
+def test_microcompaction_keeps_the_recorded_size(headline):
+    assert "~53%" in headline(replied(537_000), {"type": "system", "subtype": "microcompact_boundary"})
+
+
+def test_compaction_rearms_before_the_next_reply(headline):
+    headline(replied(537_000))
+    assert headline(replied(537_000), COMPACTED) is None
+    assert "~51%" in headline(replied(537_000), COMPACTED, replied(510_000))
 
 
 def test_silent_after_idle_gap_at_idle_compaction_minimum(headline):
