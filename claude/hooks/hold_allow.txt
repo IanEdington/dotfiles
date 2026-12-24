@@ -34,6 +34,9 @@ mcp__Claude_Code_Remote__send_message
 mcp__claude-code-remote__add_repo
 mcp__Claude_Code_Remote__add_repo
 
+# Only stops idle sleep, so a long background review can finish
+mcp__ccd_host__request_keep_awake
+
 # Reads whose names carry no read verb
 mcp__*__execute_sql_readonly
 mcp__*__clickup_resolve_assignees
