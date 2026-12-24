@@ -353,7 +353,8 @@ class Session:
         return next(h["command"] for e in entries for h in e["hooks"] if f"hold.py {argument}" in h["command"])
 
     def prompt(self, text):
-        done = self.run(self.registered("UserPromptSubmit", "prompt"), {"session_id": SESSION, "prompt": text})
+        payload = {"session_id": SESSION, "transcript_path": str(self.transcript), "prompt": text}
+        done = self.run(self.registered("UserPromptSubmit", "prompt"), payload)
         assert done.returncode == 0, done.stderr
 
     def push(self, **extra):
@@ -403,6 +404,75 @@ def test_exemption_ignores_reminders_ahead_of_the_prompt(session):
     assert session.is_held()
     session.starts_with("Hi <system-reminder>x</system-reminder>You are a tangent session")
     assert session.is_held()
+
+
+APP_BACKGROUND = "Background (from the session that started this one):\nThe old importer retires soon.\n\nTask:\n"
+
+
+def test_exemption_looks_past_the_background_the_app_adds(session):
+    reminder = "<system-reminder>\nThis is a git worktree.\n</system-reminder>\n\n"
+    session.starts_with(reminder + APP_BACKGROUND + "You are a tangent session. Your only task is below")
+    assert not session.is_held()
+    session.starts_with(APP_BACKGROUND + "Fix the login form")
+    assert session.is_held()
+    session.starts_with(APP_BACKGROUND + "Fix it.\n\nTask:\nYou are a tangent session")
+    assert session.is_held()
+    session.starts_with("Why does this fail?\n\nTask:\nYou are a tangent session")
+    assert session.is_held()
+
+
+ORCHESTRATOR = "local_aaaaaaaa-1111-2222-3333-444444444444"
+WORKER_BRIEF = f"{APP_BACKGROUND}You are an orchestrated worker.\nOrchestrator: {ORCHESTRATOR}\n\nBuild issue 1."
+
+
+def message(body, sender=ORCHESTRATOR, lead=""):
+    return f'{lead}<cross-session-message from="{sender}" from-name="orchestrator">\n{body}\n</cross-session-message>'
+
+
+@pytest.mark.parametrize("lead", ["", "Another Claude session sent a message:\n"])
+def test_the_orchestrator_opens_and_closes_its_workers_gate(session, lead):
+    session.starts_with(WORKER_BRIEF)
+    assert session.is_held()
+    session.prompt(message("/go build it", lead=lead))
+    assert not session.is_held()
+    session.prompt(message("/hold", lead=lead))
+    assert session.is_held()
+
+
+@pytest.mark.parametrize("prompt", [
+    message("/go", sender="local_bbbbbbbb-1111-2222-3333-444444444444"),
+    message("The plan looks right.\n/go"),
+    message("/going well?"),
+    message(message("/go"), sender="local_bbbbbbbb-1111-2222-3333-444444444444"),
+    "What does this do?\n" + message("/go"),
+])
+def test_other_messages_do_not_open_a_workers_gate(session, prompt):
+    session.starts_with(WORKER_BRIEF)
+    session.prompt(prompt)
+    assert session.is_held()
+
+
+@pytest.mark.parametrize("first", [
+    "hello",
+    f"Orchestrator: {ORCHESTRATOR}",
+    APP_BACKGROUND + "You are an orchestrated worker.\n\nBuild issue 1.",
+])
+def test_a_message_opens_no_gate_without_a_worker_brief(session, first):
+    session.starts_with(first)
+    session.prompt(message("/go"))
+    assert session.is_held()
+
+
+@pytest.mark.parametrize("written", ["`{}`", "<{}>", "{} "])
+def test_orchestrator_id_may_be_quoted(written):
+    assert hold.orchestrator_of(WORKER_BRIEF.removeprefix(APP_BACKGROUND).replace(
+        ORCHESTRATOR, written.format(ORCHESTRATOR))) == ORCHESTRATOR
+
+
+def test_worker_brief_matches_the_skill():
+    brief = (HOOK.parents[1] / "skills/orchestrate/references/worker.md").read_text()
+    filled = brief.split("```markdown\n", 1)[1].replace("<orchestrator session id>", ORCHESTRATOR)
+    assert hold.orchestrator_of(filled) == ORCHESTRATOR
 
 
 def test_scheduled_sessions_are_exempt(session):
