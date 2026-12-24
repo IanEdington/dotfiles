@@ -236,6 +236,7 @@ def test_bash_allowed(world, command):
     "mcp__x__add_repo",
     "mcp__Slack__slack_send_message",
     "mcp__ccd_session_mgmt__archive_session",
+    "mcp__ccd_host__clean_up_worktrees",
 ])
 def test_mcp_held(world, tool):
     assert hold.classify({"tool_name": tool}) == tool
@@ -257,6 +258,7 @@ def test_mcp_held(world, tool):
     "mcp__Claude_Code_Remote__add_repo",
     "mcp__claude-code-remote__add_repo",
     "mcp__ccd_session_mgmt__send_message",
+    "mcp__ccd_host__request_keep_awake",
     "mcp__Google_Cloud_BigQuery__execute_sql_readonly",
     "mcp__playwright__browser_navigate",
 ])
