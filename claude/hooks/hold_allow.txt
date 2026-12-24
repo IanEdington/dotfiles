@@ -30,6 +30,10 @@ mcp__ccd_session_mgmt__send_message
 mcp__claude-code-remote__send_message
 mcp__Claude_Code_Remote__send_message
 
+# Attaches a repo to the cloud session, so research can read it. Pushes to it stay held.
+mcp__claude-code-remote__add_repo
+mcp__Claude_Code_Remote__add_repo
+
 # Reads whose names carry no read verb
 mcp__*__execute_sql_readonly
 mcp__*__clickup_resolve_assignees
