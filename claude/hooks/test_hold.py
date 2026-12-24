@@ -233,6 +233,7 @@ def test_bash_allowed(world, command):
     "mcp__claude-artifacts__resolve_comment",
     "mcp__x__frobnicate",
     "mcp__x__send_message",
+    "mcp__x__add_repo",
     "mcp__Slack__slack_send_message",
     "mcp__ccd_session_mgmt__archive_session",
 ])
@@ -253,6 +254,8 @@ def test_mcp_held(world, tool):
     "mcp__Claude_Code_Remote__set_session_title",
     "mcp__Claude_Code_Remote__send_message",
     "mcp__claude-code-remote__send_message",
+    "mcp__Claude_Code_Remote__add_repo",
+    "mcp__claude-code-remote__add_repo",
     "mcp__ccd_session_mgmt__send_message",
     "mcp__Google_Cloud_BigQuery__execute_sql_readonly",
     "mcp__playwright__browser_navigate",
