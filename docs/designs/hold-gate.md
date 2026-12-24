@@ -36,7 +36,8 @@ A prose rule alone does not hold. On 2026-12-21, before any `/go`, a session rea
 | 4. `/go` with open items | Items open | User types `/go` | The gate opens; the `/go` skill runs `hold.py close`, lists the items, and stops |
 | 5. Feedback in chat | Gate open after a build | User gives PR feedback in chat | Still open; it closes on `/hold` or when Claude closes it at a new topic |
 | 6. A scheduled session | A scheduled task started the session | The session commits and opens a PR | Allowed |
-| 7. A run session | First prompt has a role mark | The session or its subagent pushes | Allowed |
+| 7. An orchestrated worker | The worker's brief names its orchestrator | A message from that session starts with `/go` | The worker's gate opens; the same message from any other session does nothing |
+| 8. A run session | First prompt has a role mark | The session or its subagent pushes | Allowed |
 
 ## Technical Plan (Architecture)
 
@@ -44,6 +45,7 @@ A prose rule alone does not hold. On 2026-12-21, before any `/go`, a session rea
 stateDiagram-v2
   [*] --> closed
   closed --> open: user types /go
+  closed --> open: a worker's orchestrator sends /go
   open --> closed: user types /hold
   open --> closed: Claude runs hold.py close
 ```
@@ -52,6 +54,8 @@ stateDiagram-v2
 
 **Prompt hook.** `hold.py prompt` on UserPromptSubmit: a prompt that starts with `/go` creates the file; one that starts with `/hold` deletes it. The harness loads a skill from a slash command only at the start of a prompt, so the gate never opens without the `/go` skill's steps. Anywhere else, `/go` does nothing, and the next held action is denied.
 
+**Orchestrated workers.** `/orchestrate` starts worker sessions, and the user delegates `/go` to the orchestrator. A message from another session opens the gate only when the worker's first prompt starts with `You are an orchestrated worker`, a line of it reads `Orchestrator: <session id>`, the message's `from` is that id, and its text starts with `/go`. The app writes `from`. `/hold` closes the gate the same way. The `/go` skill does not load from a message, so the worker's brief carries the build steps. A message that reaches a worker in the middle of a turn may not run the prompt hook, so the orchestrator sends `/go` when the worker is idle.
+
 **Skill loading.** The `go` skill carries `disable-model-invocation`, so Claude cannot load it. The `hold` skill does not: loading it closes the gate, which is safe.
 
 **Close.** `hold.py close` deletes the file, using `CLAUDE_CODE_SESSION_ID`. It exits non-zero if the variable is unset.
@@ -59,7 +63,7 @@ stateDiagram-v2
 **Gate.** `hold.py check` on PreToolUse:
 
 1.  State file present: allow.
-2.  The transcript's first prompt starts with a run role mark or `You are a tangent session`, after any `<system-reminder>` blocks the app puts first: allow. A subagent's payload carries its parent's `session_id` and `transcript_path`, so steps 1 and 2 cover subagents.
+2.  The transcript's first prompt starts with a run role mark or `You are a tangent session`, after any `<system-reminder>` blocks and `Background (from the session that started this one)` section the app puts first: allow. A subagent's payload carries its parent's `session_id` and `transcript_path`, so steps 1 and 2 cover subagents.
 3.  `CLAUDE_CODE_ENTRYPOINT` is `remote_trigger`, which means a scheduled task started the session: allow.
 4.  Classify. Held: deny.
 
@@ -96,6 +100,7 @@ The target work tree comes from the payload's `cwd`, `cd`, `git -C`, `env -C`, `
 | Hold MCP tools by write-verb name | Rejected by author: a missed name is silent, a wrong denial is visible and cheap to open |
 | Log-only first phase | Rejected by author: nothing surfaces to the user, and cloud logs are lost with the container |
 | Read the transcript instead of a state file | Rejected by Claude: its advantage is tamper resistance, which is out of scope |
+| Exempt orchestrated workers from the gate, as run sessions are | Rejected by Claude: a worker could then build before anyone approved its plan |
 | Built-in plan mode | Rejected by author: not part of how the author works |
 
 ## Known Limits

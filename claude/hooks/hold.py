@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The hold gate: denies side-effecting tool calls until the user types /go.
 
-  hold.py prompt  UserPromptSubmit hook: /go opens the gate, /hold closes it.
+  hold.py prompt  UserPromptSubmit hook: /go opens the gate, /hold closes it. In an
+                  orchestrated worker, the orchestrator's message can do the same.
   hold.py check   PreToolUse hook: denies held calls while the gate is closed.
   hold.py close   Run by Claude at a new topic, or when /go finds open items.
 
@@ -20,7 +21,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from session_roles import ROLE_MARKS, TANGENT_MARK, first_prompt, head_lines
+from session_roles import ROLE_MARKS, TANGENT_MARK, WORKER_MARK, first_prompt, head_lines
 
 ALLOW_FILE = Path(__file__).with_name("hold_allow.txt")
 
@@ -91,8 +92,29 @@ def typed_command(prompt: str) -> str | None:
     return found[1] if found else None
 
 
+# The app writes `from`, so a sender cannot forge it. Anchored, so a quoted message never counts.
+SESSION_MESSAGE = re.compile(
+    r"\s*(?:Another Claude session sent a message:\s*)?<cross-session-message from=\"([^\"\n]+)\"[^\n]*>\n(.*)", re.S
+)
+
+
+def orchestrator_of(brief: str) -> str | None:
+    """The session id that a worker's brief names as its orchestrator."""
+    found = re.search(r"^Orchestrator: [`<]?(local_[\w-]+)[`>]?[ \t]*$", brief, re.M) if brief.startswith(WORKER_MARK) else None
+    return found[1] if found else None
+
+
+def orchestrator_command(payload: dict) -> str | None:
+    """/go or /hold at the start of a message from this worker's own orchestrator."""
+    found = SESSION_MESSAGE.match(payload.get("prompt") or "")
+    transcript = Path(payload.get("transcript_path") or "/nonexistent")
+    if not found or not transcript.is_file():
+        return None
+    return typed_command(found[2]) if found[1] == orchestrator_of(first_prompt(head_lines(transcript))) else None
+
+
 def on_prompt(payload: dict) -> None:
-    command = typed_command(payload.get("prompt") or "")
+    command = typed_command(payload.get("prompt") or "") or orchestrator_command(payload)
     if not command:
         return
     path = state_file(payload.get("session_id", ""))

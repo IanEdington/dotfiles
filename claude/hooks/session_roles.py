@@ -1,4 +1,4 @@
-"""Reads a session's first prompt, which marks run and tangent sessions."""
+"""Reads a session's first prompt, which marks run, tangent, and orchestrated worker sessions."""
 
 from __future__ import annotations
 
@@ -19,9 +19,14 @@ ROLE_MARKS = (
 )
 # The brief that skills/tangent/SKILL.md gives a tangent session.
 TANGENT_MARK = "You are a tangent session"
+# The brief that skills/orchestrate gives a worker.
+WORKER_MARK = "You are an orchestrated worker"
 
 # The desktop app puts these ahead of the prompt, for example in a git worktree.
 LEADING_REMINDERS = re.compile(r"(?:\s*<system-reminder>.*?</system-reminder>)+", re.S)
+
+# The desktop app puts the `background` of start_session ahead of its `prompt`.
+BACKGROUND = re.compile(r"Background \(from the session that started this one\):\n.*?\n\nTask:\n", re.S)
 
 # The first prompt sits near the start; reading the whole transcript on every call is too slow.
 HEAD_BYTES = 256 * 1024
@@ -54,15 +59,18 @@ def message_text(message: dict) -> str:
     )
 
 
-def strip_reminders(text: str) -> str:
-    found = LEADING_REMINDERS.match(text)
-    return text[found.end():].strip() if found else text.strip()
+def strip_app_text(text: str) -> str:
+    """Removes what the desktop app puts ahead of the prompt."""
+    for lead in (LEADING_REMINDERS, BACKGROUND):
+        found = lead.match(text)
+        text = (text[found.end():] if found else text).strip()
+    return text
 
 
 def first_prompt(lines: list[str]) -> str:
     for record in records(lines):
         if record.get("type") == "user" and not record.get("isMeta"):
-            text = strip_reminders(message_text(record.get("message", {})))
+            text = strip_app_text(message_text(record.get("message", {})))
             if text:
                 return text
     return ""
