@@ -1,17 +1,24 @@
 ---
 name: cloud-environments
-description: Create, configure, or debug Claude Code cloud environments (claude.ai/code). Covers environment config (Setup Script, network access levels, environment variables), SessionStart hooks for cloud sessions, setup-script authoring patterns, and verifying that setup actually ran. Use whenever the user wants to set up a new cloud environment, write or fix a Setup Script, add tools to cloud sessions, debug a 403 or install failure inside a cloud session, choose a network access policy, or asks why something works locally but fails in Claude Code on the web.
+description: Create, configure, or debug Claude Code cloud environments (claude.ai/code), including setting one up end to end for the repo in this session. Covers environment config (Setup Script, network access levels, environment variables), SessionStart hooks for cloud sessions, setup-script authoring patterns, and verifying that setup actually ran. Use whenever the user wants to set up a new cloud environment, write or fix a Setup Script, add tools to cloud sessions, debug a 403 or install failure inside a cloud session, choose a network access policy, or asks why something works locally but fails in Claude Code on the web.
 ---
 
 # Claude Code Cloud Environments
 
 An environment is a saved config (name, network access level, environment
 variables, Setup Script) applied to every cloud session started from it.
-Environments are managed only in the web UI at claude.ai/code (no CLI or API
-to create them). Sessions run as root in an ephemeral Ubuntu 24.04 VM
+In a cloud session, the claude-code-remote MCP tools `get_environment`,
+`create_environment`, and `update_environment` read and change environments;
+each change shows the user an approval card. Elsewhere, use the web UI at
+claude.ai/code. Sessions run as root in an ephemeral Ubuntu 24.04 VM
 (4 vCPU, 16 GB RAM, 30 GB disk) with a fresh clone of the repo.
 
-Two reference files back this skill. Read them when you reach the relevant
+**Setting up an environment for the repo in this session** ("set up a cloud
+environment for this repo"): follow `references/repo-setup.md` (*run*) end to
+end. It covers the user's dotfiles stub, minimal network, the services hook,
+documenting the environment in the repo, and the fresh-session test.
+
+Reference files back this skill. Read them when you reach the relevant
 step, not preemptively:
 
 - `references/gotchas.md`: the living log of empirically confirmed behaviour

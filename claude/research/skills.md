@@ -1,6 +1,6 @@
 # Research: what makes an agent skill actually work
 
-Question: across Anthropic, Microsoft, NVIDIA, OpenAI, Vercel, and Google, what does the evidence say separates a skill that lifts agent performance from one that does nothing? Findings drive the `skill-eval` skill and how skills in this dotfiles repo and `personal-assistant` are written, scoped, and tested.
+Question: across Anthropic, Microsoft, NVIDIA, OpenAI, Vercel, and Google, what does the evidence say separates a skill that lifts agent performance from one that does nothing? Findings drive the `skill-create` skill and how skills in this dotfiles repo and `personal-assistant` are written, scoped, and tested.
 
 ## Core finding
 

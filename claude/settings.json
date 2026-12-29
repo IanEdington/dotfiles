@@ -4,14 +4,14 @@
   "env": {
     "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false",
     "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1",
-    "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "3"
+    "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "3",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
   },
   "attribution": {
     "commit": ""
   },
   "includeCoAuthoredBy": false,
   "permissions": {
-    "defaultMode": "auto",
     "deny": [
       "Bash(git push origin main:*)",
       "Bash(git push origin master:*)",
@@ -37,8 +37,10 @@
       "Bash(git push *refs/heads/master *)",
       "Bash(git push * +master)",
       "Bash(git push * +master *)"
-    ]
+    ],
+    "defaultMode": "auto"
   },
+  "model": "sonnet",
   "hooks": {
     "SessionStart": [
       {
@@ -57,6 +59,15 @@
             "command": "if [ \"$(git config --global user.email)\" = noreply@anthropic.com ]; then git config --global include.path \"$HOME/.claude/git-identity.config\"; fi"
           }
         ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/session-memory.py"
+          }
+        ]
       }
     ],
     "PreToolUse": [
@@ -70,6 +81,15 @@
         ]
       },
       {
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -e ~/.claude/state/hold-off ] || { input=$(cat); printf '%s' \"$input\" | ~/.claude/hooks/hold.py check; } || case $input in *state/hold-off*) ;; *) exit 2 ;; esac"
+          }
+        ]
+      },
+      {
         "matcher": "Bash",
         "hooks": [
           {
@@ -79,6 +99,15 @@
           {
             "type": "command",
             "command": "~/.claude/hooks/block-dir-add.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__claude-in-chrome__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/chrome-once.sh ask"
           }
         ]
       }
@@ -98,11 +127,29 @@
         ]
       },
       {
+        "matcher": "Bash|mcp__.*__create_pull_request",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/pr-session-link.py 2>/dev/null || true"
+          }
+        ]
+      },
+      {
         "matcher": "mcp__.*__create_file",
         "hooks": [
           {
             "type": "command",
             "command": "~/.claude/hooks/google-doc-pageless.sh 2>/dev/null || true"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__claude-in-chrome__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/chrome-once.sh mark 2>/dev/null || true"
           }
         ]
       }
@@ -129,24 +176,42 @@
         ]
       }
     ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/session-memory.py"
+          }
+        ]
+      }
+    ],
     "UserPromptSubmit": [
       {
         "hooks": [
           {
             "type": "command",
             "command": "~/.claude/hooks/context-usage-warning.py"
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/hold.py prompt"
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/session-memory.py"
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/session-title-reminder.py"
           }
         ]
       }
     ]
   },
-  "effortLevel": "low",
-  "editorMode": "vim",
-  "tui": "fullscreen",
-  "agentPushNotifEnabled": true,
-  "model": "sonnet",
-  "promptSuggestionEnabled": false,
-  "remoteControlAtStartup": true,
+  "enabledPlugins": {
+    "egm@egm": true
+  },
   "extraKnownMarketplaces": {
     "egm": {
       "source": {
@@ -155,12 +220,42 @@
       }
     }
   },
+  "effortLevel": "low",
   "modelSettings": {
     "claude-opus-5-5": {
       "autoCompactWindow": 1000000
+    },
+    "claude-fable-5-2": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-sonnet-5-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-haiku-5-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-fable-5-1": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-sonnet-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-opus-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-fable-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-opus-4-8": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-opus-4-7": {
+      "autoCompactWindow": 1000000
     }
   },
-  "enabledPlugins": {
-    "egm@egm": true
-  }
+  "promptSuggestionEnabled": false,
+  "tui": "fullscreen",
+  "editorMode": "vim",
+  "remoteControlAtStartup": true,
+  "agentPushNotifEnabled": true
 }

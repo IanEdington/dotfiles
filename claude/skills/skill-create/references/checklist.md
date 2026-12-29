@@ -1,6 +1,6 @@
 # Skill evaluation checklist
 
-Derived from `RESEARCH.md`. Apply to any `SKILL.md` before merging it and at each review. Sections are ordered so an early fail stops the review: a skill that fails A should be deleted or moved, not polished.
+Derived from `claude/research/skills.md`. Apply to any `SKILL.md` before merging it and when revisiting it. Sections are ordered so an early fail stops the review: a skill that fails A should be deleted or moved, not polished.
 
 ## A. Should this be a skill at all?
 
@@ -46,27 +46,6 @@ Any "no" here means stop.
 - [ ] MCP tools are **fully qualified** (`Gmail:search_threads`).
 - [ ] Forward-slash paths only.
 
-## E. Has it been measured?
-
-Nothing above substitutes for this section.
-
-- [ ] **At least three real tasks** exist as evals, each targeting a documented baseline failure from A.
-- [ ] **With/without arms** were run on the same tasks, model, and harness.
-- [ ] **Trigger rate** was recorded: did the skill actually fire on each with-arm run?
-- [ ] **Correctness lift** is positive on the eval set.
-- [ ] **Token cost** with the skill was recorded and is acceptable for routine use.
-- [ ] Tested on every model it will run under (a skill tuned for the largest model may under-specify for a smaller one).
-- [ ] Observed navigation: which bundled files were read, which were ignored, whether anything was partially read. Ignored files are deleted or re-signposted.
-
-## F. Review cadence
-
-At each scheduled review, re-run E on the current model. Remove the skill if any of these hold:
-
-- [ ] Trigger rate on relevant tasks is below what a user would tolerate, and a description rewrite did not fix it.
-- [ ] Correctness lift is within noise of zero.
-- [ ] The base model now handles the baseline tasks without it.
-- [ ] Token cost exceeds the value of the lift on routine work.
-
 ## Scoring
 
 | Section | Result if any box unchecked |
@@ -74,5 +53,3 @@ At each scheduled review, re-run E on the current model. Remove the skill if any
 | A | Not a skill. Delete, or move to always-on context or a hook. |
 | B | Will not fire reliably. Fix before anything else; body quality is irrelevant until it triggers. |
 | C, D | Fires but under-delivers or wastes tokens. Fix in order of leverage: size, done-when, feedback loop, then the rest. |
-| E | Unmeasured. Treat every claim about the skill as a guess. |
-| F | Configuration debt. Remove. |

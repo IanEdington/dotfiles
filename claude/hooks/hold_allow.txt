@@ -1,0 +1,63 @@
+# Actions hold.py lets through before /go, one glob per line. A line matches the
+# action named in a denial: an MCP tool name, `git <verb>`, `gh <group> <verb>`,
+# or `Edit <absolute path>`.
+
+# Design drafts, in any repo
+Edit */docs/designs/*
+
+# This list, so that a line the user approves works right away
+Edit */hooks/hold_allow.txt
+
+# The desktop app's progress display, called every turn
+mcp__ccd_turn__*
+mcp__ccd_view__*
+mcp__ccd_session__mark_chapter
+
+# Claude Docs: the session memory doc and review docs. The connector can register under a UUID.
+mcp__*Claude_Docs__*
+mcp__????????-????-????-????-????????????__batch
+mcp__????????-????-????-????-????????????__create
+mcp__????????-????-????-????-????????????__update
+mcp__????????-????-????-????-????????????__delete
+
+# /tangent and update-title act before /go by design
+mcp__*__start_session
+mcp__*__set_session_title
+
+# Messages to the user's own Claude sessions. No `mcp__*__send_message`: another
+# server's tool of that name can reach people.
+mcp__ccd_session_mgmt__send_message
+mcp__claude-code-remote__send_message
+mcp__Claude_Code_Remote__send_message
+
+# Attaches a repo to the cloud session, so research can read it. Pushes to it stay held.
+mcp__claude-code-remote__add_repo
+mcp__Claude_Code_Remote__add_repo
+
+# Only stops idle sleep, so a long background review can finish
+mcp__ccd_host__request_keep_awake
+
+# Reads whose names carry no read verb
+mcp__*__execute_sql_readonly
+mcp__*__clickup_resolve_assignees
+mcp__*__resolve_project_session
+mcp__Claude_Browser__navigate
+mcp__Claude_Browser__preview_start
+mcp__Claude_Browser__preview_logs
+mcp__Claude_Browser__request_access
+mcp__Claude_Browser__resize_window
+mcp__Claude_Browser__tabs_*
+mcp__playwright__browser_navigate
+mcp__playwright__browser_navigate_back
+mcp__playwright__browser_snapshot
+mcp__playwright__browser_take_screenshot
+mcp__playwright__browser_console_messages
+mcp__playwright__browser_network_request*
+mcp__playwright__browser_tabs
+mcp__playwright__browser_wait_for
+mcp__playwright__browser_resize
+mcp__playwright__browser_close
+gh repo clone
+gh release download
+gh run download
+gh run watch

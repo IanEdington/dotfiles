@@ -17,38 +17,65 @@ delivery mechanisms:
   runtime-managed files already there.
 
 ## Cloud environment setup script
+Claude dotfiles bootstrap, always tracking main. Bump
+`REBUILD_ENVIRONMENT_BUMP` to rebuild this environment's cached image now;
+otherwise it refreshes on its own within ~7 days. The bump rides on the URL
+as a query param, which also skips any stale CDN copy of the raw file.
+Download-then-run (not curl|bash) so a failed fetch reaches the else branch.
 
 Paste this into the environment's setup script field in the Claude Code web
 UI:
 
 ```bash
-# Claude dotfiles bootstrap, always tracking main. Bump DOTFILES_VERSION and
-# re-paste to rebuild this environment's cached image now; otherwise it
-# refreshes on its own within ~7 days. The version rides on the URL as a
-# query param, which also skips any stale CDN copy of the raw file.
-# Download-then-run (not curl|bash) so a failed fetch reaches the else branch.
-DOTFILES_VERSION=1
-if curl -fsSL "https://raw.githubusercontent.com/IanEdington/dotfiles/main/claude/cloud-setup.sh?v=${DOTFILES_VERSION}" -o /tmp/dotfiles-cloud-setup.sh; then
+REBUILD_ENVIRONMENT_BUMP=1
+if curl -fsSL "https://raw.githubusercontent.com/IanEdington/dotfiles/main/claude/cloud-setup.sh?v=${REBUILD_ENVIRONMENT_BUMP}" -o /tmp/dotfiles-cloud-setup.sh; then
   bash /tmp/dotfiles-cloud-setup.sh
 else
   mkdir -p ~/.claude
-  printf 'Tell the user: dotfiles cloud-setup.sh could not be fetched (version %s); this session runs with default config.\n' "${DOTFILES_VERSION}" > ~/.claude/CLAUDE.md
+  printf 'Tell the user: dotfiles cloud-setup.sh could not be fetched (bump %s); this session runs with default config.\n' "${REBUILD_ENVIRONMENT_BUMP}" > ~/.claude/CLAUDE.md
 fi
 ```
+
+### Network
+
+Limited, with package registries and MCP server hosts on. GitHub hosts,
+`raw.githubusercontent.com` included, are reachable without listing them, so
+the snippet needs no allowed hosts. Add only hosts a repo's build provably
+fetches; use the Full Access environment for one-off tasks that need more.
+
+### Per-repo environments
+
+Each repo with its own setup gets a personal environment named after it, so
+it is easy to find in the environment picker. Its setup script is the snippet
+above, unchanged, followed by the repo's own steps. Repo-specific setup never
+goes on Default, which every repo uses.
+
+The `dotfiles` environment, for this repo, adds shellcheck:
+
+```bash
+(apt-get update -qq && apt-get install -y -qq shellcheck) || echo "dotfiles: shellcheck install failed" >> ~/.cloud-setup-errors.log
+exit 0
+```
+
+`apt-get install` fails without the `apt-get update`: the image ships no
+package lists.
 
 ### Updating environments
 
 The setup script runs once per environment, then the filesystem snapshot is
-cached. The cache rebuilds only when the setup script text (or allowed
-network hosts) changes, or after roughly seven days. Since the snippet
-tracks main, every rebuild picks up the latest config, so pushed changes
-propagate everywhere within a week with no action.
+cached. The cache rebuilds only when the setup script text or network access
+changes, or after roughly seven days. Environment variables do not trigger a
+rebuild, so the bump lives in the script. Since the snippet tracks main,
+every rebuild picks up the latest config, so pushed changes propagate
+everywhere within a week with no action.
 
-To update an environment immediately: push to main, bump `DOTFILES_VERSION`
-in the environment's setup script, and start a session. To pin an exact
-version instead, `export DOTFILES_REF=<tag or SHA>` before the curl line and
-use the ref in the URL; cloud-setup.sh downloads the tarball at
-`DOTFILES_REF` (default main).
+To rebuild an environment now: push to main, then ask Claude in a session on
+that environment to "rebuild <environment>". It increments `REBUILD_ENVIRONMENT_BUMP`
+with `update_environment` (one approval card), and the next session builds
+fresh. `update_environment` edits only the environment the session runs in;
+for another, bump the number in Settings. To pin an exact version instead,
+`export DOTFILES_REF=<tag or SHA>` before the curl line and use the ref in the
+URL; cloud-setup.sh downloads the tarball at `DOTFILES_REF` (default main).
 
 ## What lives where
 
@@ -64,11 +91,13 @@ use the ref in the URL; cloud-setup.sh downloads the tarball at
 | Vim mode | `editorMode` in `settings.json` | |
 | Context usage warnings | `UserPromptSubmit` hook in `settings.json` | Cloud sessions have no status line |
 | `.env` / `.envrc` secrets | `PreToolUse` hook `hooks/block-env-files.sh`; `bin/env-keys`, `bin/env-value`, `bin/env-set`, and `bin/env-unset` list, read, write, and remove entries without printing values | Keeps secret values out of local transcripts |
-| No pushes to `main` / `master` | `permissions.deny` in `settings.json` for named targets; `PreToolUse` hook `hooks/block-push-from-main.sh` for any push while `main` or `master` is checked out | Deny rules only see command text, so they miss a bare `git push` |
+| No pushes to `main` / `master` | `permissions.deny` in `settings.json` for named targets; `PreToolUse` hook `hooks/block-push-from-main.sh` (parses with `hooks/block_push.py`) for any push while `main` or `master` is checked out, and any that names one | Deny rules match a leading `git push`, so they miss a bare one and `git -c … push origin main` |
+| No side effects before `/go` | `PreToolUse` and `UserPromptSubmit` hook `hooks/hold.py`; `hooks/hold_allow.txt` lists what passes; `mkdir -p ~/.claude/state && touch ~/.claude/state/hold-off` disables it | An agent that believes it is authorized reads the prose rule as satisfied. Design: [`docs/designs/hold-gate.md`](../docs/designs/hold-gate.md) |
 | Staging another session's files | `PreToolUse` hook `hooks/block-dir-add.sh`, local only | Local sessions can share a checkout; `git add <dir>`, `.`, or `-A` is denied when it would stage untracked files not named explicitly |
-| 1Password SSH agent failures | `PostToolUse` hook `hooks/onepassword-agent-hint.sh` | Stops Claude from disabling commit signing when 1Password is locked |
-| PR check-in timing | `PostToolUse` hook `hooks/pr-followup-hint.sh`, cloud only | Injected after `git push` or `gh pr create`; the desktop app forbids scheduling check-ins |
-| Remote Control | `remoteControlAtStartup` in `settings.json` | PR attribution links the session only when Remote Control is on |
+| 1Password SSH agent failures | `PostToolUse` hook `hooks/onepassword-agent-hint.sh` | Stops Claude from disabling commit signing when 1Password is locked, unless the user or a worker's brief allows unsigned commits |
+| PR check-in timing | `PostToolUse` hook `hooks/pr-followup-hint.sh`, cloud only | Injected after `git push`; keeps one check-in pending, 50 minutes after the latest push; the desktop app forbids scheduling check-ins |
+| Remote Control | `remoteControlAtStartup` in `settings.json` | A local session has a claude.ai link only when Remote Control is on |
+| Session link in PRs | `PostToolUse` hook `hooks/pr-session-link.py`, local only | The desktop app leaves the link out of its PR attribution; the hook edits it into the body after `gh pr create` or a GitHub connector's `create_pull_request`. It reads the ID from `~/.claude/sessions/*.json`, an undocumented file |
 
 `~/.claude.json` also holds OAuth state and per-project trust; it is managed
 by Claude Code and not safe to edit directly. Go through `claude mcp add` /
@@ -93,7 +122,12 @@ by Claude Code and not safe to edit directly. Go through `claude mcp add` /
   It has to be a hook rather than a line in `cloud-setup.sh`: the harness
   writes `~/.gitconfig` after the setup script finishes.
 - The `UserPromptSubmit` hook runs `hooks/context-usage-warning.py`, which
-  warns once at 50% and once at 80% of the context window. Cloud sessions
+  warns once at 50% and once at 80% of the context window, and again if usage
+  drops below a threshold and climbs back. It stays silent when an idle
+  compaction can be pending: last recorded size 200k or more, and over 55
+  minutes old. Both context hooks read usage through `hooks/context_usage.py`,
+  which skips the zero-usage replies that API errors leave, and re-arms both
+  hooks without a reminder when a compaction is more recent than any reply. Cloud sessions
   render no status line, so this is the only ambient signal that context is
   filling. Hook input carries no token counts, so the script derives usage
   from the last assistant message in the transcript (input + cache read +
@@ -107,6 +141,27 @@ by Claude Code and not safe to edit directly. Go through `claude mcp add` /
   output channels were tested in a cloud session and rejected: `exit 2` is
   unmissable but erases the prompt it interrupts, and `terminalSequence` is
   discarded entirely, escape codes and plain text alike.
+- `hooks/session-memory.py` runs on `UserPromptSubmit`, `PreCompact`, and on
+  `SessionStart` with matcher `compact`. At 200k tokens it asks Claude once to
+  create or update the session memory doc (see CLAUDE.md, Session memory), and
+  re-arms when usage drops below 200k after compaction. 200k is where idle
+  compaction starts (`CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`), so the doc exists
+  before a session left idle for about 54 minutes compacts. From 400k it asks, on every
+  prompt, that the reply end by telling the user to run `/compact` (hooks cannot
+  run it), sent also as a `systemMessage`. The first prompt past 400k also asks
+  for the pre-compaction prep: memory doc, workspace state and lessons from
+  end-session Steps 1 and 4, and a handoff note; that prep re-arms below 400k
+  and replaces the 200k prompt. A prompt sent more than 55 minutes after the
+  last reply gets neither: Claude Code can compact an idle session on that prompt,
+  after the hook has read the old size. On `PreCompact` it prints instructions that
+  Claude Code appends to the summary prompt: keep the memory doc's link and
+  every open labelled item, since Claude gets no turn before compaction.
+  After compaction it names the
+  doc to read first, found in the full transcript because the compaction
+  summary can drop the link. It exits silently in run sessions (first prompt
+  matching run-guard's role prefixes), so a stalled run points at the CLAUDE.md
+  hold rather than this hook. Tests: `python3 -m pytest claude/hooks`.
+  How compaction works and where hooks fit: `research/compaction.md`.
 - Cloud commits are signed with an Anthropic SSH key not registered to this
   account, so they show as **Unverified** on GitHub. Dropping the
   `SessionStart` hook trades the identity back for a verified badge.

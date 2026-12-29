@@ -4,8 +4,6 @@ set -euo pipefail
 IFS=$'\n\t'
 # Bash Strict Mode
 
-# sudo apt install neovim
-
 # linking files
 dotfiles::symlink_files ~/.dotfiles/vim ~/.vim
 dotfiles::symlink_files ~/.vim/vimrc ~/.vimrc
@@ -14,9 +12,6 @@ mkdir ~/.local/vim &> /dev/null || true
 mkdir -p ~/.cache/vim/backup/ &> /dev/null || true
 mkdir -p ~/.cache/vim/swap/ &> /dev/null || true
 mkdir -p ~/.cache/vim/undo/ &> /dev/null || true
-
-#Neovim
-pip3 -q --disable-pip-version-check --no-python-version-warning install neovim || true
 
 # install plug
 if [[ ! -f ~/.vim/autoload/plug.vim ]] ; then

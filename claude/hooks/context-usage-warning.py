@@ -8,12 +8,20 @@ Hook input carries no token counts, so usage is derived from the last assistant
 message in the transcript: input + cache_read + cache_creation is what that
 request actually sent, which is the context at that moment. That matches the
 figure `/context` reports.
+
+A threshold warns again once usage has dropped below it, which happens after
+compaction. A prompt that may trigger an idle compaction gets no warning,
+because the recorded usage can be from before it (context_usage.py).
 """
+
+from __future__ import annotations
 
 import json
 import os
 import sys
 from pathlib import Path
+
+from context_usage import last_usage
 
 THRESHOLDS = (50, 80)
 
@@ -24,10 +32,6 @@ MODEL_WINDOWS = {
     "haiku-4-5": 200_000,
 }
 ASSUMED_WINDOW = 200_000
-
-# Enough to reach a recent assistant message without reading a session-long
-# transcript on every prompt.
-TAIL_BYTES = 256 * 1024
 
 
 def window_for(model: str) -> tuple[int, bool]:
@@ -41,49 +45,15 @@ def window_for(model: str) -> tuple[int, bool]:
     return ASSUMED_WINDOW, True
 
 
-def tail_lines(path: Path) -> list[str]:
-    with path.open("rb") as fh:
-        fh.seek(0, os.SEEK_END)
-        start = max(0, fh.tell() - TAIL_BYTES)
-        fh.seek(start)
-        chunk = fh.read()
-    lines = chunk.decode("utf-8", errors="replace").splitlines()
-    return lines[1:] if start else lines
-
-
-def last_assistant_usage(transcript: Path) -> tuple[int, str] | None:
-    for line in reversed(tail_lines(transcript)):
-        if '"usage"' not in line:
-            continue
-        try:
-            message = json.loads(line).get("message", {})
-        except json.JSONDecodeError:
-            continue
-        usage = message.get("usage")
-        if not usage:
-            continue
-        tokens = (
-            usage.get("input_tokens", 0)
-            + usage.get("cache_read_input_tokens", 0)
-            + usage.get("cache_creation_input_tokens", 0)
-        )
-        return tokens, message.get("model", "")
-    return None
-
-
-def highest_crossed(percent: int, state: Path) -> int | None:
-    crossed = [t for t in THRESHOLDS if percent >= t]
-    if not crossed:
-        return None
-    highest = max(crossed)
+def newly_crossed(percent: int, state: Path) -> int | None:
+    highest = max((t for t in THRESHOLDS if percent >= t), default=0)
     try:
         already = int(state.read_text())
     except (OSError, ValueError):
         already = 0
-    if highest <= already:
-        return None
-    state.write_text(str(highest))
-    return highest
+    if highest != already:
+        state.write_text(str(highest))
+    return highest if highest > already else None
 
 
 def warn() -> None:
@@ -92,10 +62,10 @@ def warn() -> None:
     if not transcript.is_file():
         return
 
-    usage = last_assistant_usage(transcript)
-    if usage is None:
+    usage = last_usage(transcript)
+    if usage is None or usage.may_predate_compaction():
         return
-    tokens, model = usage
+    tokens, model = usage.tokens, usage.model
     window, assumed = window_for(model)
     percent = tokens * 100 // window
 
@@ -103,7 +73,7 @@ def warn() -> None:
         os.environ.get("XDG_RUNTIME_DIR", "/tmp"),
         f"claude-context-warning-{payload.get('session_id', 'unknown')}",
     )
-    highest = highest_crossed(percent, state)
+    highest = newly_crossed(percent, state)
     if highest is None:
         return
 

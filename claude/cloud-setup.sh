@@ -94,6 +94,14 @@ fi
 ln -sfn "claude-${CLAUDE_ENVIRONMENT}.md" "${CLAUDE_TARGET_DIR}/claude-environment.md"
 echo "[cloud-setup] Environment: ${CLAUDE_ENVIRONMENT}"
 
+# git/install links this as the global excludes file on local machines; cloud
+# sessions need it too so EGM's drafting scratch never gets committed.
+if [ -f "${CLONE_DIR}/git/ignore" ]; then
+  mkdir -p "${HOME}/.config/git"
+  cp "${CLONE_DIR}/git/ignore" "${HOME}/.config/git/ignore"
+  git config --global core.excludesfile "${HOME}/.config/git/ignore"
+fi
+
 # Claude Code installs settings-declared plugins only after the session's
 # first message, but registers plugin agents at process start, so a fresh
 # session would not see them until it restarts. Installing here puts them in
@@ -115,6 +123,28 @@ install_declared_plugins() {
   done
 }
 install_declared_plugins
+
+# The image ships Playwright's Chromium, not Google Chrome, so the MCP's default
+# chrome channel fails. Registered here because an add only reaches sessions
+# that start afterwards. Claude boxes register theirs in the playbook.
+register_playwright_mcp() {
+  local args="-y @playwright/mcp@latest --browser chromium --executable-path /opt/pw-browsers/chromium --headless --isolated"
+  if ! command -v claude >/dev/null || [ ! -x /opt/pw-browsers/chromium ]; then
+    log_warning "claude or /opt/pw-browsers/chromium missing; Playwright MCP not registered"
+    return
+  fi
+  if claude mcp get playwright 2>/dev/null | grep -qF "Args: ${args}"; then
+    return
+  fi
+  claude mcp remove --scope user playwright >/dev/null 2>&1 || true
+  # Word splitting of ${args} is intended: each flag is its own argument.
+  # shellcheck disable=SC2086
+  claude mcp add --scope user playwright -- npx ${args} >/dev/null \
+    || log_warning "Playwright MCP could not be registered"
+}
+if [ "${CLAUDE_ENVIRONMENT}" = "cloud" ]; then
+  register_playwright_mcp
+fi
 
 echo "[cloud-setup] Done. ${CLAUDE_TARGET_DIR} contents:"
 ls "${CLAUDE_TARGET_DIR}"
