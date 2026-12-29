@@ -1,15 +1,21 @@
-# if /etc/apt/sources.list.d/docker.list doesn't exist:
-# {
-#     curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-#     sudo chmod a+r /etc/apt/keyrings/docker.gpg
-#
-# # Add the repository to Apt sources:
-#     echo \
-#       "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu \
-#       $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
-#       sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-#     sudo apt-get update
-#
-# }
+#!/usr/bin/env bash
+# Bash Strict Mode: http://redsymbol.net/articles/unofficial-bash-strict-mode/
+set -euo pipefail
+IFS=$'\n\t'
+# Bash Strict Mode
 
-# sudo apt-get install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+if ! is_linux ; then
+    return
+fi
+
+sudo apt install -y docker.io docker-compose-v2 docker-buildx rootlesskit uidmap slirp4netns dbus-user-session
+
+# Rootless, not the docker group: membership gives every program the user runs root access.
+sudo systemctl disable --now docker.service docker.socket
+# Ubuntu's setup tool writes and starts the user service, then exits non-zero because it
+# looks for the docker client in its own folder; the lines after it do the remaining steps.
+PATH="/usr/share/docker.io/contrib:$PATH" dockerd-rootless-setuptool.sh install || true
+systemctl --user enable --now docker.service
+docker context inspect rootless &> /dev/null ||
+    docker context create rootless --docker "host=unix:///run/user/$(id -u)/docker.sock"
+docker context use rootless

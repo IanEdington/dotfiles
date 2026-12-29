@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Bash Strict Mode: http://redsymbol.net/articles/unofficial-bash-strict-mode/
+set -euo pipefail
+IFS=$'\n\t'
+# Bash Strict Mode
+
+# the Mac gets these tools from Homebrew
+if ! is_linux ; then
+    return
+fi
+
+mkdir -p ~/.config/mise
+dotfiles::symlink_files ~/.dotfiles/mise/config.toml ~/.config/mise/config.toml
+mise install --yes
+mise exec -- gcloud components install gke-gcloud-auth-plugin --quiet
+
+sudo apt install -y php-cli php-curl php-intl php-mbstring php-mysql php-xml php-zip composer default-mysql-client

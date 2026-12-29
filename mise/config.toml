@@ -1,0 +1,28 @@
+[settings]
+idiomatic_version_file_enable_tools = ["node"]
+
+[tools]
+act = "latest"
+argocd = "latest"
+aws-cli = "2"
+doctl = "1"
+gcloud = "latest"
+git-town = "latest"
+helm = "4"
+helmfile = "1"
+k6 = "1"
+kind = "latest"
+kubectl = "1.37"
+kubectx = "latest"
+minikube = "latest"
+mkcert = "latest"
+node = "26"
+"npm:yarn" = "1"
+opentofu = "1.11"
+"pipx:poetry" = "2"
+pnpm = "10"
+pre-commit = "4"
+sops = "3"
+uv = "latest"
+yq = "4"
+yt-dlp = "latest"
