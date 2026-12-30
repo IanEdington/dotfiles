@@ -1,7 +1,7 @@
 #!/bin/bash
-# Keeps .env and .envrc values out of local sessions. Cloud sessions (Linux) are unaffected.
+# Keeps .env and .envrc values out of local sessions. Cloud sessions are exempt.
 # Use ~/.claude/bin/env-keys and ~/.claude/bin/env-value instead.
-[ "$(uname)" = Darwin ] || exit 0
+[ "$CLAUDE_CODE_REMOTE" = true ] && exit 0
 
 input=$(cat)
 tool=$(jq -r '.tool_name' <<<"$input")
