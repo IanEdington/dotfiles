@@ -25,6 +25,8 @@ systemctl --user daemon-reload
 systemctl --user enable --now theme-watch.service theme-by-light.service
 
 source ./autokey/install
+source ./keyd/install
+source ./kitty/install
 
 source ./settings.sh
 

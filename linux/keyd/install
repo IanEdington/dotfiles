@@ -10,6 +10,6 @@ fi
 
 # keyd runs system-wide as root, so the config is copied rather than symlinked
 sudo apt install -y keyd
-sudo cp ~/.dotfiles/keyd/default.conf /etc/keyd/default.conf
+sudo cp ~/.dotfiles/linux/keyd/default.conf /etc/keyd/default.conf
 sudo systemctl enable --now keyd
 sudo keyd.rvaiya reload

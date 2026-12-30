@@ -92,7 +92,7 @@ for i in {1..9} ; do
 done
 
 # auto move windows to workspaces
-dconf write "/org/gnome/shell/enabled-extensions" "['ding@rastersoft.com', 'ubuntu-dock@ubuntu.com', 'tiling-assistant@ubuntu.com', 'auto-move-windows@gnome-shell-extensions.gcampax.github.com']"
+dconf write "/org/gnome/shell/enabled-extensions" "['ding@rastersoft.com', 'ubuntu-dock@ubuntu.com', 'tiling-assistant@ubuntu.com', 'auto-move-windows@gnome-shell-extensions.gcampax.github.com', 'swap-finger-gestures-3-4@0verwritten.github.com']"
 # 10 fixed workspaces, like the Mac spaces
 gsettings set org.gnome.mutter dynamic-workspaces false
 gsettings set org.gnome.desktop.wm.preferences num-workspaces 10
@@ -166,7 +166,7 @@ gsettings set org.gnome.shell.extensions.tiling-assistant toggle-tiling-popup "@
 #################################
 ## Speak selected text         ##
 #################################
-# Physical left Alt is Super under keyd/default.conf, so left Alt+` is <Super>grave.
+# Physical left Alt is Super under linux/keyd/default.conf, so left Alt+` is <Super>grave.
 # Super+grave is taken off switch-group above so it can be used here.
 gsettings set org.gnome.desktop.wm.keybindings switch-group "['<Shift><Super>h']"
 kb=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/read-selected-text/

@@ -10,10 +10,10 @@ fi
 
 sudo apt install -y kitty fonts-jetbrains-mono
 mkdir -p ~/.config/kitty
-dotfiles::symlink_files ~/.dotfiles/kitty/kitty.conf ~/.config/kitty/kitty.conf
+dotfiles::symlink_files ~/.dotfiles/linux/kitty/kitty.conf ~/.config/kitty/kitty.conf
 # kitty switches between these when GNOME's light/dark setting changes
 for theme in dark light no-preference; do
-    dotfiles::symlink_files ~/.dotfiles/kitty/$theme-theme.auto.conf ~/.config/kitty/$theme-theme.auto.conf
+    dotfiles::symlink_files ~/.dotfiles/linux/kitty/$theme-theme.auto.conf ~/.config/kitty/$theme-theme.auto.conf
 done
 # default terminal for Ctrl+Alt+T and "Open in Terminal"
 sudo update-alternatives --set x-terminal-emulator /usr/bin/kitty
