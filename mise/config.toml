@@ -5,6 +5,7 @@ idiomatic_version_file_enable_tools = ["node"]
 act = "latest"
 argocd = "latest"
 aws-cli = "2"
+"aqua:ddev/ddev" = "1"
 doctl = "1"
 gcloud = "latest"
 git-town = "latest"
