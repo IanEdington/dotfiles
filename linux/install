@@ -18,9 +18,20 @@ dotfiles::symlink_files ~/.dotfiles/linux/bin/update_ubuntu ~/.local/bin/update_
 
 dotfiles::symlink_files ~/.dotfiles/linux/albert.conf ~/.config/albert.conf
 
+for unit in theme-watch theme-by-light; do
+    dotfiles::symlink_files ~/.dotfiles/linux/$unit.service ~/.config/systemd/user/$unit.service
+done
+systemctl --user daemon-reload
+systemctl --user enable --now theme-watch.service theme-by-light.service
+
 source ./autokey/install
+source ./keyd/install
+source ./kitty/install
 
 source ./settings.sh
+
+# GNOME has no three-finger-drag setting yet; see three-finger-drag/gnome-3fg-drag.c
+bash ./three-finger-drag/install
 
 echo "Installing packages"
 update_ubuntu

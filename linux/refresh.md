@@ -102,3 +102,14 @@ flatpak install flathub it.mijorus.smile
 # MoonLander keyboard
 https://github.com/zsa/wally/wiki/Linux-instal
 
+
+# Piper (speak selected text, linux/bin/read-selected-text)
+Not in apt. Both folders are gitignored.
+```
+cd ~/.dotfiles/packages
+curl -fsSL https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz | tar xz
+mkdir -p piper-models && cd piper-models
+v=https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/libritts_r/medium/en_US-libritts_r-medium
+curl -fsSL -O $v.onnx -O $v.onnx.json
+sudo apt install sox wl-clipboard
+```

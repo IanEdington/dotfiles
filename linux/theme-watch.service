@@ -1,0 +1,11 @@
+[Unit]
+Description=Pass GNOME light/dark changes to vim and zsh
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.dotfiles/linux/bin/theme-watch
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target

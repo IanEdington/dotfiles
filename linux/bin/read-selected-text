@@ -1,26 +1,40 @@
 #!/usr/bin/env bash
+# Speak the selected text; run again while speaking to stop.
+# Uses piper (packages/piper, not in apt; see linux/refresh.md) when present, else spd-say.
+# Piper speaks at normal speed and sox speeds it up without changing pitch, which
+# stays clearer than piper's own --length_scale at the same speed.
+# Set SPEECH_TEMPO to change the speed (1.0 = normal).
 
-piper_pid=$(pidof piper)
-aplay_pid=$(pidof aplay)
-
+piper_bin="$HOME/.dotfiles/packages/piper/piper"
 voice="en_US-libritts_r-medium.onnx"
+tempo="${SPEECH_TEMPO:-1.66}"
 
-if [[ "$piper_pid" || "$aplay_pid" ]]; then
-    kill $piper_pid
-    kill $aplay_pid
+speaking_pids=$(pidof piper sox spd-say)
+if [[ "$speaking_pids" ]]; then
+    kill $speaking_pids
+    command -v spd-say &> /dev/null && spd-say --cancel
+    exit 0
+fi
+
+if [[ "$1" == "clipboard" ]]; then
+    text=$(pbpaste)
+elif [[ "$XDG_SESSION_TYPE" == "wayland" ]]; then
+    text=$(wl-paste --primary --no-newline)
 else
-    if [[ "$1" == "selection" ]]; then
-        text=$(xclip -out -selection primary)
-    else
-        text=$(pbpaste)
-    fi
+    text=$(xclip -out -selection primary)
+fi
 
-    echo $text | \
-        tr -s " \\\/\n" " " | \
-        ~/.dotfiles/packages/piper/piper \
+text=$(echo "$text" | tr -s " \\\/\n" " ")
+[[ -z "$text" ]] && exit 0
+
+if [[ -x "$piper_bin" ]]; then
+    echo "$text" | \
+        "$piper_bin" \
             --model "$HOME/.dotfiles/packages/piper-models/$voice" \
             --output-raw \
-            --length_scale 0.4 \
-            --sentence_silence 0.1 | \
-        aplay -r 22050 -f S16_LE -t raw -
+            --sentence_silence 0.1 2> /dev/null | \
+        sox -q -t raw -r 22050 -e signed -b 16 -c 1 - \
+            -t pulseaudio default tempo -s "$tempo"
+else
+    spd-say --wait --rate 60 -- "$text"
 fi

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Build the three-finger-drag shim and preload it into GNOME Shell.
+# Takes effect at the next login. See gnome-3fg-drag.c for how to remove it.
+set -euo pipefail
+IFS=$'\n\t'
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+sudo apt install -y gcc libinput-dev
+gcc -O2 -Wall -Wextra -shared -fPIC -o libgnome-3fg-drag.so gnome-3fg-drag.c -ldl -linput
+sudo install -m 0644 -o root -g root libgnome-3fg-drag.so /usr/local/lib/libgnome-3fg-drag.so
+rm libgnome-3fg-drag.so
+
+mkdir -p ~/.config/systemd/user/org.gnome.Shell@.service.d
+cat > ~/.config/systemd/user/org.gnome.Shell@.service.d/three-finger-drag.conf <<'CONF'
+# From dotfiles/linux/three-finger-drag. Delete this file to turn it off.
+[Service]
+Environment=LD_PRELOAD=/usr/local/lib/libgnome-3fg-drag.so
+CONF
+systemctl --user daemon-reload

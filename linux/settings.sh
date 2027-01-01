@@ -33,20 +33,32 @@ gsettings set com.canonical.unity.settings-daemon.plugins.media-keys terminal ''
 # attempt to remove the overlay key
 gsettings set org.gnome.mutter overlay-key ""
 
+# Raycast/Spotlight: hold space (Ctrl under keyd) and tap right Alt (taps a space) = Ctrl+Space,
+# the same keys as Cmd+Space on the Mac. Opens the overview, which searches apps, files and settings.
+gsettings set org.gnome.shell.keybindings toggle-overview "['<Control>space']"
+# Super+A would steal left-Alt+A (Ctrl+A, line start) in kitty
+gsettings set org.gnome.shell.keybindings toggle-application-view "@as []"
+
 # Textbox keyboard shortcuts
 # it's also possible to customize if needed https://askubuntu.com/questions/124815/how-do-i-enable-emacs-keybindings-in-apps-such-as-google-chrome
 # TODO: switch back to Emacs after figuring out how to customize it
 gsettings set org.gnome.desktop.interface gtk-key-theme "default"
 
 # Screen Shots
-gsettings set org.gnome.shell.keybindings screenshot "['<Control><Alt>e']"
+# Mac's Cmd+Shift+3/4/5 is held-space+Shift+3/4/5 under keyd, which is Ctrl+Shift+3/4/5.
+# GNOME saves to ~/Pictures/Screenshots and also copies to the clipboard.
+gsettings set org.gnome.shell.keybindings screenshot "['<Control><Shift>3', '<Control><Alt>e']"
 gsettings set org.gnome.shell.keybindings screenshot-window "@as []"
 gsettings set org.gnome.shell.keybindings show-screen-recording-ui "['<Control><Alt>t']"
-gsettings set org.gnome.shell.keybindings show-screenshot-ui "['<Control><Alt>r']"
+gsettings set org.gnome.shell.keybindings show-screenshot-ui "['<Control><Shift>4', '<Control><Shift>5', '<Control><Alt>r']"
 
 # access settings and quick settings
 gsettings set org.gnome.shell.keybindings toggle-quick-settings "['<Super>comma']"
 gsettings set org.gnome.settings-daemon.plugins.media-keys control-center "['<Shift><Super>comma']"
+
+# Dark mode. theme-watch.service passes changes on to vim and zsh; kitty follows GNOME itself.
+gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+gsettings set org.gnome.desktop.interface gtk-theme Yaru-dark
 
 # lock screen
 gsettings set org.gnome.settings-daemon.plugins.media-keys screensaver "['<Control><Alt>l']"
@@ -80,8 +92,13 @@ for i in {1..9} ; do
 done
 
 # auto move windows to workspaces
-dconf write "/org/gnome/shell/enabled-extensions" "['ding@rastersoft.com', 'ubuntu-dock@ubuntu.com', 'tiling-assistant@ubuntu.com', 'auto-move-windows@gnome-shell-extensions.gcampax.github.com']"
-dconf write "/org/gnome/shell/extensions/auto-move-windows/application-list" "['org.gnome.Terminal.desktop:9', 'firefox-devedition.desktop:2', 'jetbrains-datagrip-df9acb29-00fd-4d39-ad03-180876092f7b.desktop:5', 'code.desktop:3', 'jetbrains-pycharm-fbf3f12f-658b-4d89-b1e2-dd79a673ca1c.desktop:4', 'signal-desktop.desktop:10', 'slack_slack.desktop:8', 'vivaldi-stable.desktop:2', 'jetbrains-webstorm-ce9f6128-45a5-434a-be9f-158ed642f714.desktop:4', 'jetbrains-phpstorm-9deaa717-0027-48e5-aaa1-3a4edd1fbd24.desktop:4', 'jetbrains-toolbox.desktop:4']"
+dconf write "/org/gnome/shell/enabled-extensions" "['ding@rastersoft.com', 'ubuntu-dock@ubuntu.com', 'tiling-assistant@ubuntu.com', 'auto-move-windows@gnome-shell-extensions.gcampax.github.com', 'swap-finger-gestures-3-4@0verwritten.github.com']"
+# 10 fixed workspaces, like the Mac spaces
+gsettings set org.gnome.mutter dynamic-workspaces false
+gsettings set org.gnome.desktop.wm.preferences num-workspaces 10
+# auto-move-windows comes from `sudo apt install gnome-shell-extensions`; needs a re-login the first time
+# same spaces as macOS/yabairc: 2 browser, 4 IDE, 5 DataGrip, 6 music, 8 Slack, 9 terminal
+dconf write "/org/gnome/shell/extensions/auto-move-windows/application-list" "['google-chrome.desktop:2', 'com.google.Chrome.desktop:2', 'firefox_firefox.desktop:2', 'firefox-devedition.desktop:2', 'vivaldi-stable.desktop:2', 'brave-browser.desktop:2', 'com.brave.Browser.desktop:2', 'code.desktop:4', 'jetbrains-toolbox.desktop:4', 'spotify_spotify.desktop:6', 'slack.desktop:8', 'kitty.desktop:9', 'org.gnome.Ptyxis.desktop:9', 'org.gnome.Terminal.desktop:9', 'signal-desktop.desktop:10']"
 
 ##########################################
 ## Window Management ##
@@ -145,3 +162,15 @@ gsettings set org.gnome.shell.extensions.tiling-assistant tile-topleft-quarter "
 gsettings set org.gnome.shell.extensions.tiling-assistant tile-topright-quarter "@as []"
 gsettings set org.gnome.shell.extensions.tiling-assistant toggle-always-on-top "@as []"
 gsettings set org.gnome.shell.extensions.tiling-assistant toggle-tiling-popup "@as []"
+
+#################################
+## Speak selected text         ##
+#################################
+# Physical left Alt is Super under linux/keyd/default.conf, so left Alt+` is <Super>grave.
+# Super+grave is taken off switch-group above so it can be used here.
+gsettings set org.gnome.desktop.wm.keybindings switch-group "['<Shift><Super>h']"
+kb=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/read-selected-text/
+gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "['$kb']"
+gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$kb" name 'Speak selected text'
+gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$kb" command "$HOME/.local/bin/read-selected-text"
+gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$kb" binding '<Super>grave'
