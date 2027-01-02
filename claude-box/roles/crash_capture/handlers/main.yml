@@ -1,0 +1,27 @@
+- name: Restart journald
+  ansible.builtin.systemd_service:
+    name: systemd-journald
+    state: restarted
+
+- name: Load the crash sysctls
+  ansible.builtin.command: sysctl --load=/etc/sysctl.d/99-crash-capture.conf
+  changed_when: true
+
+- name: Update GRUB
+  ansible.builtin.command: update-grub
+  changed_when: true
+
+- name: Restart power-trace
+  ansible.builtin.systemd_service:
+    name: power-trace
+    daemon_reload: true
+    state: restarted
+  # A first --check has no unit to restart.
+  when: not ansible_check_mode
+
+- name: Restart ec-log
+  ansible.builtin.systemd_service:
+    name: ec-log
+    daemon_reload: true
+    state: restarted
+  when: not ansible_check_mode

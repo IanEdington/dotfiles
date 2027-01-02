@@ -68,6 +68,7 @@
     - { role: hardening, tags: hardening }
     - { role: audit, tags: audit }
     - { role: gui, tags: gui, when: box_gui | bool }
+    - { role: crash_capture, tags: crash_capture, when: box_gui | bool }
     - { role: admin_user, tags: admin_user, when: box_admin_user | length > 0 }
     - { role: lockdown, tags: lockdown, when: not box_setup_phase }
     - { role: packages, tags: [tools, packages] }

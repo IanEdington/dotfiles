@@ -1,0 +1,133 @@
+# A laptop that dies during startup or under load leaves little in the
+# journal. These settings keep the evidence on disk or in firmware storage.
+- name: Create the drop-in directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - /etc/systemd/journald.conf.d
+    - /etc/default/grub.d
+
+- name: Flush the journal to disk every few seconds
+  ansible.builtin.copy:
+    src: journald.conf
+    dest: /etc/systemd/journald.conf.d/50-crash-capture.conf
+    mode: "0644"
+  notify: Restart journald
+
+- name: Panic on kernel errors so the message is saved
+  ansible.builtin.copy:
+    src: sysctl.conf
+    dest: /etc/sysctl.d/99-crash-capture.conf
+    mode: "0644"
+  notify: Load the crash sysctls
+
+# kdump takes over before the kernel writes the panic to EFI storage (pstore),
+# and its boot image can't unlock an encrypted disk to save a dump.
+- name: Turn off kdump so panics reach pstore
+  when: "'/etc/default/kdump-tools' is file"
+  block:
+    # Before USE_KDUMP=0, which makes the stop script exit without unloading.
+    - name: Disable the kdump service
+      ansible.builtin.systemd_service:
+        name: kdump-tools
+        enabled: false
+        state: stopped
+
+    - name: Stop loading the crash kernel
+      ansible.builtin.lineinfile:
+        path: /etc/default/kdump-tools
+        regexp: '^USE_KDUMP='
+        line: USE_KDUMP=0
+
+- name: Show the boot menu and startup messages
+  ansible.builtin.copy:
+    src: grub.cfg
+    dest: /etc/default/grub.d/zz-crash-capture.cfg
+    mode: "0644"
+  notify: Update GRUB
+
+- name: Install the power trace
+  ansible.builtin.copy:
+    src: power-trace
+    dest: /usr/local/sbin/power-trace
+    mode: "0755"
+  notify: Restart power-trace
+
+- name: Install the power trace service
+  ansible.builtin.copy:
+    src: power-trace.service
+    dest: /etc/systemd/system/power-trace.service
+    mode: "0644"
+  register: power_trace_unit
+  notify: Restart power-trace
+
+- name: Run the power trace from boot
+  ansible.builtin.systemd_service:
+    name: power-trace
+    daemon_reload: true
+    enabled: true
+    state: started
+  # A first --check has no unit to start.
+  when: not (ansible_check_mode and power_trace_unit is changed)
+
+# rasdaemon records hardware errors the CPU, memory, and PCIe report;
+# smartmontools reads and watches SSD health.
+- name: Install the hardware error and SSD health tools
+  ansible.builtin.apt:
+    name: [rasdaemon, smartmontools]
+    state: present
+    install_recommends: false
+
+# logrotate otherwise goes by age alone, and a fault can log gigabytes in a day.
+- name: Cap the text logs
+  ansible.builtin.lineinfile:
+    path: /etc/logrotate.d/rsyslog
+    regexp: '^\s*maxsize\s'
+    insertafter: '^\{'
+    line: "\tmaxsize 200M"
+
+- name: Save the Framework controller's log
+  when: "'/usr/bin/framework_tool' is file"
+  block:
+    - name: Cap the controller log
+      ansible.builtin.copy:
+        src: journald-ec.conf
+        dest: /etc/systemd/journald@ec.conf
+        mode: "0644"
+
+    - name: Install the controller log reader
+      ansible.builtin.copy:
+        src: ec-log
+        dest: /usr/local/sbin/ec-log
+        mode: "0755"
+      notify: Restart ec-log
+
+    - name: Install the controller log service
+      ansible.builtin.copy:
+        src: ec-log.service
+        dest: /etc/systemd/system/ec-log.service
+        mode: "0644"
+      register: ec_log_unit
+      notify: Restart ec-log
+
+    - name: Run the controller log from boot
+      ansible.builtin.systemd_service:
+        name: ec-log
+        daemon_reload: true
+        enabled: true
+        state: started
+      when: not (ansible_check_mode and ec_log_unit is changed)
+
+- name: Install the recovery shell's way back to Claude
+  ansible.builtin.template:
+    src: rescue.j2
+    dest: /usr/local/sbin/rescue
+    mode: "0755"
+  when: box_admin_user | length > 0
+
+# A failure in a later role would otherwise skip update-grub for good: the
+# next run finds the file unchanged and notifies nothing.
+- name: Apply the crash capture changes now
+  ansible.builtin.meta: flush_handlers

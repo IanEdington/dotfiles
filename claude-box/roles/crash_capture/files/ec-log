@@ -1,0 +1,59 @@
+#!/usr/bin/python3 -I
+"""Print new lines from the Framework controller's log every 10 seconds.
+
+The controller keeps only about a minute of log. `framework_tool --console
+follow` polls ten times a second, and the controller logs every poll, so
+following it pushes out the events worth keeping.
+"""
+
+import re
+import subprocess
+import time
+
+INTERVAL_S = 10
+STAMPED = re.compile(r"\[(\d+\.\d+) (.*?)\]?$")
+# Host commands: requests from the OS, including this script's own.
+NOISE = re.compile(r"HC 0x")
+
+
+def recent():
+    result = subprocess.run(
+        ["/usr/bin/framework_tool", "--console", "recent"],
+        capture_output=True, text=True, errors="replace", timeout=30, check=True,
+    )
+    return result.stdout.splitlines()
+
+
+def new_lines(lines, last):
+    """Lines stamped after `last`, with any unstamped lines that follow them."""
+    fresh = []
+    newest = last
+    keeping = False
+    # The buffer usually starts partway through a line.
+    for line in lines[1:]:
+        match = STAMPED.search(line)
+        if match:
+            stamp = float(match[1])
+            keeping = stamp > last and not NOISE.match(match[2])
+            newest = max(newest, stamp)
+        if keeping and line.strip():
+            fresh.append(line.strip())
+    return fresh, newest
+
+
+def main():
+    last = 0.0
+    while True:
+        lines = recent()
+        stamps = [float(m[1]) for m in map(STAMPED.search, lines[1:]) if m]
+        if stamps and max(stamps) < last:
+            print("# controller restarted: its clock went back", flush=True)
+            last = 0.0
+        fresh, last = new_lines(lines, last)
+        if fresh:
+            print("\n".join(fresh), flush=True)
+        time.sleep(INTERVAL_S)
+
+
+if __name__ == "__main__":
+    main()

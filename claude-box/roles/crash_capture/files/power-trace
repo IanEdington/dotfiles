@@ -1,0 +1,194 @@
+#!/usr/bin/python3 -I
+"""Append one line of power and temperature readings per second to a CSV.
+
+Files go in /var/log/power-trace, at least one per boot, flushed to disk after every line. A
+boot whose last file ends without "# stopped" lost power, froze, or panicked. Files are numbered because the clock can be wrong after a
+failed boot.
+"""
+
+import os
+import re
+import signal
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+LOG_DIR = Path("/var/log/power-trace")
+# Together these cap the directory at about 500 MB, or 50 days.
+KEEP_FILES = 40
+MAX_FILE_BYTES = 12_000_000
+INTERVAL_S = 1.0
+RAPL = Path("/sys/class/powercap")
+COLUMNS = [
+    "time", "uptime_s", "ac", "battery_pct", "battery_status", "battery_v",
+    "battery_a", "cpu_w", "system_w", "limit_sustained_w", "limit_burst_w",
+    "cpu_mhz_max", "cpu_c", "battery_c", "nvme_c", "load1",
+]
+
+
+def read(path):
+    try:
+        return Path(path).read_text().strip()
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def scaled(path, divisor, digits=2):
+    try:
+        return round(int(read(path)) / divisor, digits)
+    except ValueError:
+        return ""
+
+
+def supply(kind):
+    for path in Path("/sys/class/power_supply").glob("*"):
+        if read(path / "type") == kind and read(path / "scope") != "Device":
+            return path
+    return Path("/nonexistent")
+
+
+def temperature(chip, label):
+    for hwmon in Path("/sys/class/hwmon").glob("*"):
+        if read(hwmon / "name") != chip:
+            continue
+        for label_path in hwmon.glob("temp*_label"):
+            if read(label_path) == label:
+                return scaled(str(label_path).replace("_label", "_input"), 1000, 1)
+    return ""
+
+
+def rapl_zone(name):
+    for zone in sorted(RAPL.glob("intel-rapl:?")):
+        if read(zone / "name") == name:
+            return zone
+    return Path("/nonexistent")
+
+
+def power_limit(constraint):
+    """The lowest package limit: the CPU obeys both the MSR and MMIO copies."""
+    limits = [
+        scaled(zone / f"constraint_{constraint}_power_limit_uw", 1e6, 1)
+        for zone in (rapl_zone("package-0"), RAPL / "intel-rapl-mmio:0")
+    ]
+    return min((limit for limit in limits if limit != ""), default="")
+
+
+class EnergyMeter:
+    """Average watts since the previous call, from a wrapping counter."""
+
+    def __init__(self, name):
+        self.name = name
+        self.last = None
+
+    def watts(self, now):
+        zone = rapl_zone(self.name)
+        try:
+            energy = int(read(zone / "energy_uj"))
+            wrap = int(read(zone / "max_energy_range_uj"))
+        except ValueError:
+            self.last = None
+            return ""
+        previous, self.last = self.last, (now, energy)
+        if previous is None or now <= previous[0]:
+            return ""
+        used = (energy - previous[1]) % (wrap + 1)
+        return round(used / 1e6 / (now - previous[0]), 1)
+
+
+def max_mhz():
+    cpus = Path("/sys/devices/system/cpu").glob("cpu[0-9]*/cpufreq/scaling_cur_freq")
+    speeds = [int(value) for value in map(read, cpus) if value.isdigit()]
+    return max(speeds) // 1000 if speeds else ""
+
+
+def sample(cpu, system):
+    now = time.monotonic()
+    battery = supply("Battery")
+    return [
+        datetime.now().astimezone().isoformat(timespec="milliseconds"),
+        round(time.clock_gettime(time.CLOCK_BOOTTIME), 1),
+        read(supply("Mains") / "online"),
+        read(battery / "capacity"),
+        read(battery / "status"),
+        scaled(battery / "voltage_now", 1e6, 3),
+        scaled(battery / "current_now", 1e6, 3),
+        cpu.watts(now),
+        system.watts(now),
+        power_limit(0),
+        power_limit(1),
+        max_mhz(),
+        temperature("coretemp", "Package id 0"),
+        temperature("cros_ec", "Battery"),
+        temperature("nvme", "Composite"),
+        read("/proc/loadavg").split(" ")[0],
+    ]
+
+
+def open_log():
+    """This boot's current file, or a new one, dropping the oldest files."""
+    LOG_DIR.mkdir(mode=0o755, exist_ok=True)
+    boot_id = read("/proc/sys/kernel/random/boot_id").replace("-", "")
+    numbered = sorted(
+        (int(match[1]), path)
+        for path in LOG_DIR.glob("*.csv")
+        if (match := re.match(r"(\d+)-", path.name))
+    )
+    if numbered:
+        newest = numbered[-1][1]
+        if newest.stem.endswith(boot_id) and newest.stat().st_size < MAX_FILE_BYTES:
+            return newest.open("a"), False
+    for _, path in numbered[: max(0, len(numbered) - KEEP_FILES + 1)]:
+        path.unlink()
+    number = numbered[-1][0] + 1 if numbered else 1
+    log = (LOG_DIR / f"{number:04d}-{boot_id}.csv").open("a")
+    # Without this, power loss can drop the file's directory entry.
+    directory = os.open(LOG_DIR, os.O_RDONLY)
+    os.fsync(directory)
+    os.close(directory)
+    return log, True
+
+
+def main():
+    log, is_new = open_log()
+
+    def write(line):
+        log.write(line + "\n")
+        log.flush()
+        os.fdatasync(log.fileno())
+
+    def stop(*_):
+        sys.exit(0)
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+
+    def write_header():
+        write(f"# kernel {os.uname().release}; {read('/proc/cmdline')}")
+        write(",".join(COLUMNS))
+
+    if is_new:
+        write_header()
+    else:
+        write("# restarted")
+    cpu, system = EnergyMeter("package-0"), EnergyMeter("psys")
+    try:
+        while True:
+            started = time.monotonic()
+            if log.tell() >= MAX_FILE_BYTES:
+                write("# continued in the next file")
+                log.close()
+                log, _ = open_log()
+                write_header()
+            write(",".join(str(value) for value in sample(cpu, system)))
+            time.sleep(max(0.0, INTERVAL_S - (time.monotonic() - started)))
+    except SystemExit:
+        # A new line first: the signal can land halfway through a sample.
+        log.write("\n# stopped\n")
+        log.flush()
+        os.fsync(log.fileno())
+        raise
+
+
+if __name__ == "__main__":
+    main()
