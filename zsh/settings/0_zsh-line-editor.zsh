@@ -20,6 +20,9 @@ bindkey '^P' up-history
 bindkey '^N' down-history
 bindkey '^?' backward-delete-char
 bindkey '^h' backward-delete-char
+# the vi versions stop where insert mode was last entered
+bindkey '^U' backward-kill-line
+bindkey '^W' backward-kill-word
 bindkey '^r' history-incremental-search-backward
 
 # mimic vim functions
