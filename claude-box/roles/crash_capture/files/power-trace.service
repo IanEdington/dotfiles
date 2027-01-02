@@ -1,0 +1,18 @@
+# Managed by dotfiles/claude-box (crash_capture role)
+[Unit]
+Description=Record battery, charger, CPU power, and temperatures every second
+# Starts as soon as the root filesystem is writable, in recovery mode too.
+DefaultDependencies=no
+After=systemd-remount-fs.service
+RequiresMountsFor=/var/log
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+ExecStart=/usr/local/sbin/power-trace
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=sysinit.target

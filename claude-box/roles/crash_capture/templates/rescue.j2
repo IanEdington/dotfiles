@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Managed by dotfiles/claude-box (crash_capture role)
+# Gets from the GRUB recovery root shell to a working Claude session.
+#   rescue       continue the last conversation in the user's home directory
+#   rescue new   start a fresh conversation with the diagnosis prompt
+set -euo pipefail
+
+user={{ box_admin_user }}
+mode=${1:-continue}
+
+step() { printf '\n==> %s\n' "$*"; }
+warn() { printf '!!  %s\n' "$*" >&2; }
+
+case $mode in
+  continue | new) ;;
+  *) echo "usage: rescue [new]" >&2; exit 2 ;;
+esac
+[[ $EUID -eq 0 ]] || { echo "Run this from the root shell." >&2; exit 1; }
+
+online() { nm-online --quiet --timeout="$1"; }
+
+network_time() {
+  local url header
+  for url in http://1.1.1.1 http://www.google.com http://ubuntu.com; do
+    header=$(curl --silent --head --max-time 8 "$url" | tr -d '\r' | sed -n 's/^[Dd]ate: //p' | head -n 1) || true
+    if [[ -n $header ]]; then
+      date --date="$header" +%s && return
+    fi
+  done
+  return 1
+}
+
+# The default font is tiny on a laptop's high-resolution screen.
+setfont Uni2-TerminusBold32x16 2> /dev/null || warn "Could not enlarge the text."
+
+step "Making the disk writable"
+mount -o remount,rw /
+
+# Recovery mode skips ufw while ssh.socket still listens on every interface.
+step "Starting the firewall"
+systemctl start ufw || warn "Firewall did not start; SSH is reachable from this network."
+
+step "Connecting to Wi-Fi"
+systemctl start NetworkManager
+if ! online 30; then
+  warn "No saved network connected. Pick one."
+  nmtui-connect || true
+  online 30 || { warn "Still offline. Run rescue again."; exit 1; }
+fi
+
+# HTTP, not HTTPS: certificates fail to validate while the clock is wrong. An IP
+# address first, because DNS runs over TLS and fails the same way.
+step "Checking the clock"
+if now=$(network_time); then
+  drift=$((now - $(date +%s)))
+  if ((${drift#-} > 60)); then
+    warn "Clock is off by ${drift}s. Was: $(date)"
+    systemctl stop chrony || true
+    timedatectl set-time "$(date --date="@$now" '+%F %T')" ||
+      date --set="@$now" || warn "Could not set the clock."
+  fi
+  date
+else
+  warn "Could not get the time. If Claude reports a certificate error, check the date."
+fi
+systemctl start chrony || warn "chrony did not start; the clock will not stay synced."
+
+if systemctl cat keyd > /dev/null 2>&1; then
+  step "Loading the keyboard remapping"
+  systemctl start keyd || warn "keyd did not start; the keyboard keeps its default layout."
+fi
+
+step "Starting Claude"
+if [[ $mode == continue ]]; then
+  exec su - "$user" -c 'exec tmux new-session "claude --continue"'
+fi
+
+prompt_file=$(mktemp /tmp/rescue-prompt.XXXXXX)
+cat > "$prompt_file" <<'PROMPT'
+This laptop crashes before Ubuntu finishes loading. I got here through GRUB recovery mode and a root shell, then ran the `rescue` script. It remounted / read-write, started the firewall, NetworkManager, and chrony, and corrected the clock if it was off by more than a minute.
+
+Keep in mind:
+- We're in recovery mode, so some services and drivers may not be running. That isn't necessarily a fault.
+- Log timestamps from before a clock fix may be wrong. Go by boot order (journalctl --list-boots), not dates.
+- We don't know why the clock was wrong. It may or may not be related to the crashes.
+- The crash itself has not been diagnosed or fixed.
+
+Find out why normal boot fails. Check logs from the failed boots, battery level and charging, disk health and free space, recent package, kernel, and driver updates, and whether the clock is holding time.
+
+Evidence to read first:
+- /var/log/power-trace/*.csv: numbered files, at least one per boot, with one line of battery, charger, CPU power, and temperature per second. A boot whose last file has no final "# stopped" line ended in a crash, a freeze, or a power cut.
+- journalctl --namespace=ec: the laptop controller's own battery, charger, and power events. Its bracketed times are seconds since the controller started, so a restart from zero means the controller lost power or was reset.
+- /var/lib/systemd/pstore and /sys/fs/pstore: kernel panic messages saved in firmware storage.
+
+Diagnose only for now. Show me the evidence and your proposed fix, and ask before changing anything or rebooting.
+PROMPT
+chown "$user:" "$prompt_file"
+exec su - "$user" -c "exec tmux new-session 'claude \"\$(cat $prompt_file)\"'"
