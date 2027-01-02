@@ -163,14 +163,26 @@ gsettings set org.gnome.shell.extensions.tiling-assistant tile-topright-quarter 
 gsettings set org.gnome.shell.extensions.tiling-assistant toggle-always-on-top "@as []"
 gsettings set org.gnome.shell.extensions.tiling-assistant toggle-tiling-popup "@as []"
 
-#################################
-## Speak selected text         ##
-#################################
+##############################
+## Custom shortcuts         ##
+##############################
+kb_root=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings
+function set_custom_keybinding() {
+    local schema="org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$kb_root/$1/"
+    gsettings set "$schema" name "$2"
+    gsettings set "$schema" command "$3"
+    gsettings set "$schema" binding "$4"
+}
+gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings \
+    "['$kb_root/read-selected-text/', '$kb_root/1password-quick-access/', '$kb_root/1password/']"
+
 # Physical left Alt is Super under linux/keyd/default.conf, so left Alt+` is <Super>grave.
 # Super+grave is taken off switch-group above so it can be used here.
 gsettings set org.gnome.desktop.wm.keybindings switch-group "['<Shift><Super>h']"
-kb=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/read-selected-text/
-gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "['$kb']"
-gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$kb" name 'Speak selected text'
-gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$kb" command "$HOME/.local/bin/read-selected-text"
-gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$kb" binding '<Super>grave'
+set_custom_keybinding read-selected-text 'Speak selected text' "$HOME/.local/bin/read-selected-text" '<Super>grave'
+
+# Held space is Ctrl, so these are space+\ and shift+space+\. GNOME runs 1Password's own
+# commands because 1Password's built-in shortcuts can register with a blank key on Wayland.
+# Leave those unset in 1Password: two owners of one key conflict.
+set_custom_keybinding 1password-quick-access '1Password Quick Access' '1password --quick-access' '<Control>backslash'
+set_custom_keybinding 1password '1Password' '1password --toggle' '<Control><Shift>backslash'
